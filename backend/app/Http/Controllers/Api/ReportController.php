@@ -85,8 +85,10 @@ class ReportController extends Controller
         }
 
         if ($request->hasFile('photo')) {
+            // PBI-02: bukti disimpan di disk privat (bukan public) agar tidak bisa
+            // diakses lewat URL langsung; hanya konselor berwenang yang bisa melihatnya.
             $validated['photo_path'] = $request->file('photo')
-                ->store('reports', 'public');
+                ->store('reports/evidence', 'local');
         }
 
         unset($validated['photo']);
