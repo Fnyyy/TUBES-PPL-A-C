@@ -111,7 +111,12 @@ class ReportController extends Controller
      */
     public function track(string $code): JsonResponse
     {
-        $report = Report::with(['category', 'responses.user:id,name'])
+        // Memo internal konselor (PBI-03) tidak pernah dikirim ke pelapor.
+        $report = Report::with([
+            'category',
+            'responses' => fn ($q) => $q->where('is_internal', false)->orderBy('created_at'),
+            'responses.user:id,name',
+        ])
             ->where('tracking_code', strtoupper($code))
             ->first();
 
@@ -250,21 +255,30 @@ class ReportController extends Controller
 
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
+            // PBI-03: true = memo rujukan internal (tidak terlihat oleh pelapor)
+            'is_internal' => 'sometimes|boolean',
         ]);
 
-        $reportData->responses()->create([
+        $isInternal = (bool) ($validated['is_internal'] ?? false);
+
+        $response = $reportData->responses()->create([
             'user_id' => $request->user()->id,
             'message' => $validated['message'],
+            'is_internal' => $isInternal,
         ]);
 
-        if ($reportData->status === 'Pending') {
+        // Hanya tanggapan yang dikirim ke pelapor yang memajukan status laporan.
+        if (!$isInternal && $reportData->status === 'Pending') {
             $reportData->update([
                 'status' => 'Investigating',
             ]);
         }
 
         return response()->json([
-            'message' => 'Tanggapan berhasil dikirim.',
+            'message' => $isInternal
+                ? 'Memo rujukan internal berhasil disimpan.'
+                : 'Tanggapan berhasil dikirim.',
+            'response' => $response,
         ]);
     }
 }
