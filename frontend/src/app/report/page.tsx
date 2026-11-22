@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import {
@@ -28,14 +28,30 @@ export default function ReportPage() {
   const [successCode, setSuccessCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const categories = [
+  // Fallback bila API kategori belum dapat diakses.
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([
     { id: '1', name: 'Perundungan Fisik' },
     { id: '2', name: 'Perundungan Verbal' },
     { id: '3', name: 'Cyberbullying (Digital)' },
     { id: '4', name: 'Perundungan Sosial / Relasional' },
     { id: '5', name: 'Pelecehan Seksual' },
     { id: '6', name: 'Lainnya' },
-  ];
+  ]);
+
+  // PBI-01: kategori diambil dari database agar id selalu sesuai dengan backend.
+  useEffect(() => {
+    api
+      .getCategories()
+      .then((rows) => {
+        if (rows.length === 0) return;
+        const mapped = rows.map((c) => ({ id: String(c.id), name: c.name }));
+        setCategories(mapped);
+        setCategoryId((current) => (mapped.some((c) => c.id === current) ? current : mapped[0].id));
+      })
+      .catch(() => {
+        // tetap memakai daftar fallback
+      });
+  }, []);
 
   const severities = [
     { value: 'Ringan', desc: 'Bercanda kasar, ejekan verbal sesekali' },
