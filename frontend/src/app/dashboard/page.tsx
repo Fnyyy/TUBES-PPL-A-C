@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
+import type { DashboardReportFilters, ReportSource } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -25,6 +26,8 @@ export default function DashboardPage() {
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
+  const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // [PBI-16 READ] State Statistik Agregat Mood Siswa
@@ -106,12 +109,20 @@ export default function DashboardPage() {
     }
   };
 
-  const loadReports = async (query = searchQuery, status = filterStatus) => {
+  const loadReports = async (
+    query = searchQuery,
+    status = filterStatus,
+    sourceFilter = filterSource,
+    severityFilter = filterSeverity,
+  ) => {
     setLoading(true);
     try {
-      const params: { status?: string; search?: string } = {};
+      const params: DashboardReportFilters = {};
       if (status !== 'all') params.status = status;
       if (query.trim()) params.search = query.trim();
+      // PBI-01: filter kanal pelaporan & urgensi
+      if (sourceFilter !== 'all') params.source = sourceFilter;
+      if (severityFilter !== 'all') params.severity = severityFilter;
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
     } catch {
@@ -463,6 +474,40 @@ export default function DashboardPage() {
               {item.label}
             </button>
           ))}
+        </div>
+
+        {/* PBI-01: filter kanal pelaporan & urgensi */}
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <select
+            className="form-input"
+            aria-label="Filter kanal pelaporan"
+            value={filterSource}
+            onChange={(e) => {
+              const value = e.target.value as 'all' | ReportSource;
+              setFilterSource(value);
+              loadReports(searchQuery, filterStatus, value, filterSeverity);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            <option value="all">Semua Kanal</option>
+            <option value="public">Publik / Independen</option>
+            <option value="school">Sekolah Mitra</option>
+          </select>
+          <select
+            className="form-input"
+            aria-label="Filter tingkat urgensi"
+            value={filterSeverity}
+            onChange={(e) => {
+              setFilterSeverity(e.target.value);
+              loadReports(searchQuery, filterStatus, filterSource, e.target.value);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            <option value="all">Semua Urgensi</option>
+            <option value="Ringan">Ringan</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Parah">Darurat</option>
+          </select>
         </div>
 
         <div style={{ minWidth: '260px' }}>
