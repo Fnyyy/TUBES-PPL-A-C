@@ -44,6 +44,18 @@ export default function ReportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  // PBI-02: pratinjau gambar lokal (tidak diunggah ke mana pun sebelum laporan dikirim)
+  useEffect(() => {
+    if (!file || !file.type.startsWith('image/')) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const selectEvidence = (candidate: File | undefined) => {
     if (!candidate) return;
@@ -471,6 +483,19 @@ export default function ReportPage() {
             </div>
             {fileError && (
               <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: '0.4rem' }}>{fileError}</p>
+            )}
+            {previewUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- blob URL lokal, bukan aset statis
+              <img
+                src={previewUrl}
+                alt="Pratinjau bukti yang akan dikirim"
+                style={{ marginTop: '0.75rem', maxHeight: 160, maxWidth: '100%', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', objectFit: 'contain' }}
+              />
+            )}
+            {file && !previewUrl && file.type === 'application/pdf' && (
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                Dokumen PDF terlampir: <strong>{file.name}</strong>
+              </p>
             )}
             {file && (
               <button
