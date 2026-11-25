@@ -548,6 +548,7 @@ export default function DashboardPage() {
               <thead>
                 <tr style={{ background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border)' }}>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kode Tiket</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kanal</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kategori</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Urgensi</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status</th>
@@ -563,9 +564,19 @@ export default function DashboardPage() {
                       <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
                         {r.tracking_code}
                       </td>
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        {/* PBI-01: kanal pelaporan (routing kasus) */}
+                        {r.source === 'school' ? (
+                          <span className="badge badge-neutral" title="Laporan terafiliasi sekolah mitra">
+                            {r.institution?.name || 'Sekolah Mitra'}
+                          </span>
+                        ) : (
+                          <span className="badge badge-neutral" title="Laporan umum/independen">Publik</span>
+                        )}
+                      </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{catName}</td>
                       <td style={{ padding: '1rem 1.25rem' }}>
-                        <span className="badge badge-neutral">{r.severity || 'Normal'}</span>
+                        <span className="badge badge-neutral">{r.severity === 'Parah' ? 'Darurat' : r.severity || 'Normal'}</span>
                       </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(r.status)}</td>
                       <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
