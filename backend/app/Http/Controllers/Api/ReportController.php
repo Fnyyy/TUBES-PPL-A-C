@@ -166,9 +166,10 @@ class ReportController extends Controller
             // Tingkat urgensi
             ->when($filters['severity'] ?? null, fn (Builder $q, string $severity) => $q->where('severity', $severity))
             ->when($filters['search'] ?? null, function (Builder $q, string $search) {
-                // Cari berdasarkan kode tiket, deskripsi, atau lokasi kejadian.
+                // Cari berdasarkan kode tiket, pelaku, deskripsi, atau lokasi kejadian.
                 $q->where(function (Builder $inner) use ($search) {
                     $inner->where('tracking_code', 'like', '%' . strtoupper($search) . '%')
+                        ->orWhere('perpetrator_name', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%")
                         ->orWhere('incident_location', 'like', "%{$search}%");
                 });
