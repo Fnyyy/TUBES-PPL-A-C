@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
+use App\Http\Controllers\Api\EmergencyContactController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -12,6 +13,7 @@ Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 
 // Protected routes (staff only)
 Route::middleware('auth:sanctum')->group(function () {
