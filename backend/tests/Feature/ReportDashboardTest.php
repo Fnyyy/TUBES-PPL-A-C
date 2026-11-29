@@ -123,4 +123,48 @@ class ReportDashboardTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.institution_id', $mine->id);
     }
+
+    public function test_dashboard_is_paginated_with_15_reports_per_page(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        for ($i = 0; $i < 17; $i++) {
+            $this->makeReport();
+        }
+
+        $this->getJson('/api/dashboard/reports')
+            ->assertOk()
+            ->assertJsonCount(15, 'data')
+            ->assertJsonPath('current_page', 1)
+            ->assertJsonPath('last_page', 2)
+            ->assertJsonPath('total', 17);
+
+        $this->getJson('/api/dashboard/reports?page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('current_page', 2)
+            ->assertJsonPath('total', 17);
+    }
+
+    public function test_pagination_keeps_filters_and_reports_total_of_filtered_result(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        for ($i = 0; $i < 16; $i++) {
+            $this->makeReport(['status' => 'Pending']);
+        }
+        $this->makeReport(['status' => 'Ditanggapi']);
+
+        $this->getJson('/api/dashboard/reports?status=Pending&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('total', 16)
+            ->assertJsonPath('last_page', 2);
+    }
+
+    public function test_invalid_page_parameter_is_rejected(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+
+        $this->getJson('/api/dashboard/reports?page=0')->assertUnprocessable();
+        $this->getJson('/api/dashboard/reports?page=abc')->assertUnprocessable();
+    }
 }
