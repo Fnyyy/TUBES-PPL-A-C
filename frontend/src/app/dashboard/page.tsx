@@ -30,6 +30,9 @@ export default function DashboardPage() {
   const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
+  const [reportPage, setReportPage] = useState(1);
+  const [reportMeta, setReportMeta] = useState({ currentPage: 1, lastPage: 1, total: 0 });
 
   // [PBI-16 READ] State Statistik Agregat Mood Siswa
   const [moodStats, setMoodStats] = useState<MoodStatsResponse | null>(null);
@@ -115,6 +118,7 @@ export default function DashboardPage() {
     status = filterStatus,
     sourceFilter = filterSource,
     severityFilter = filterSeverity,
+    page = 1, // setiap perubahan filter/pencarian kembali ke halaman 1
   ) => {
     setLoading(true);
     try {
@@ -124,11 +128,19 @@ export default function DashboardPage() {
       // PBI-01: filter kanal pelaporan & urgensi
       if (sourceFilter !== 'all') params.source = sourceFilter;
       if (severityFilter !== 'all') params.severity = severityFilter;
+      if (page > 1) params.page = page;
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
+      setReportPage(res.current_page || 1);
+      setReportMeta({
+        currentPage: res.current_page || 1,
+        lastPage: res.last_page || 1,
+        total: res.total ?? (res.data || []).length,
+      });
     } catch {
       // If error (or backend not yet seeded/migrated), empty list
       setReports([]);
+      setReportMeta({ currentPage: 1, lastPage: 1, total: 0 });
     } finally {
       setLoading(false);
     }
@@ -150,7 +162,7 @@ export default function DashboardPage() {
 
   // Debounced search (400ms)
   const debouncedSearch = useDebounce((q: string) => {
-    loadReports(q, filterStatus);
+    loadReports(q, filterStatus, filterSource, filterSeverity);
   }, 400);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -160,7 +172,12 @@ export default function DashboardPage() {
 
   const handleStatusFilter = (status: string) => {
     setFilterStatus(status);
-    loadReports(searchQuery, status);
+    loadReports(searchQuery, status, filterSource, filterSeverity);
+  };
+
+  const goToReportPage = (page: number) => {
+    if (page < 1 || page > reportMeta.lastPage || page === reportMeta.currentPage) return;
+    loadReports(searchQuery, filterStatus, filterSource, filterSeverity, page);
   };
 
   const handleLogout = async () => {
@@ -243,7 +260,7 @@ export default function DashboardPage() {
       await api.updateReportStatus(selectedReport.id, newStatus);
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
       setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
-      loadReports();
+      loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
       refreshReportDetail(selectedReport.id);
     } catch (err) {
       setActionError(`Gagal memperbarui status: ${extractApiError(err)}`);
@@ -265,7 +282,7 @@ export default function DashboardPage() {
           : 'Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.',
       );
       setReplyMessage('');
-      loadReports();
+      loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
       refreshReportDetail(selectedReport.id);
     } catch (err) {
       setActionError(`Gagal mengirim catatan: ${extractApiError(err)}`);
