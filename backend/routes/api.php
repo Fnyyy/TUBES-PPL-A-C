@@ -40,6 +40,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/reports', [ReportController::class, 'index'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
+    // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
+    Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
     // PBI-03: detail laporan + riwayat tanggapan untuk konselor
     Route::get('/reports/{report}', [ReportController::class, 'show'])
         ->whereNumber('report')
