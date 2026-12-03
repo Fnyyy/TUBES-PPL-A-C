@@ -164,6 +164,7 @@ class ReportController extends Controller
             'source' => 'nullable|in:public,school',
             'severity' => 'nullable|in:Ringan,Sedang,Parah',
             'page' => 'nullable|integer|min:1',
+            'sort' => 'nullable|in:priority,latest',
         ]);
 
         $reports = $this->accessibleReports($request)
@@ -182,10 +183,26 @@ class ReportController extends Controller
                         ->orWhere('incident_location', 'like', "%{$search}%");
                 });
             })
+            ->when(
+                ($filters['sort'] ?? 'latest') === 'priority',
+                fn (Builder $q) => $this->applyPriorityOrder($q)
+            )
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(15);
 
         return response()->json($reports);
+    }
+
+    /**
+     * Urutan prioritas darurat (PBI-01): Parah > Sedang > Ringan > tanpa urgensi,
+     * lalu laporan Pending lebih dulu. CASE standar SQL agar jalan di SQLite & PostgreSQL.
+     */
+    private function applyPriorityOrder(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw("CASE severity WHEN 'Parah' THEN 0 WHEN 'Sedang' THEN 1 WHEN 'Ringan' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE status WHEN 'Pending' THEN 0 ELSE 1 END");
     }
 
     /**
