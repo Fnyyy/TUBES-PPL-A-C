@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
-import type { DashboardReportFilters, ReportSource, ReportSummary } from '@/lib/api';
+import type { DashboardReportFilters, ReportSort, ReportSource, ReportSummary } from '@/lib/api';
 import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
@@ -31,6 +31,7 @@ export default function DashboardPage() {
   const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<ReportSort>('latest');
   // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
   const [reportPage, setReportPage] = useState(1);
   const [reportMeta, setReportMeta] = useState({ currentPage: 1, lastPage: 1, total: 0 });
@@ -130,6 +131,7 @@ export default function DashboardPage() {
     sourceFilter = filterSource,
     severityFilter = filterSeverity,
     page = 1, // setiap perubahan filter/pencarian kembali ke halaman 1
+    sort = sortOrder,
   ) => {
     setLoading(true);
     try {
@@ -140,6 +142,7 @@ export default function DashboardPage() {
       if (sourceFilter !== 'all') params.source = sourceFilter;
       if (severityFilter !== 'all') params.severity = severityFilter;
       if (page > 1) params.page = page;
+      if (sort !== 'latest') params.sort = sort;
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
       setReportPage(res.current_page || 1);
@@ -600,8 +603,22 @@ export default function DashboardPage() {
           ))}
         </div>
 
-        {/* PBI-01: filter kanal pelaporan & urgensi */}
+        {/* PBI-01: filter kanal pelaporan & urgensi, serta urutan daftar */}
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <select
+            className="form-input"
+            aria-label="Urutan laporan"
+            value={sortOrder}
+            onChange={(e) => {
+              const value = e.target.value as ReportSort;
+              setSortOrder(value);
+              loadReports(searchQuery, filterStatus, filterSource, filterSeverity, 1, value);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            <option value="latest">Terbaru</option>
+            <option value="priority">Prioritas darurat</option>
+          </select>
           <select
             className="form-input"
             aria-label="Filter kanal pelaporan"
