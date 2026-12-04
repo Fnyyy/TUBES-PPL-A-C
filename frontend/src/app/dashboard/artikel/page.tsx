@@ -70,13 +70,9 @@ export default function ArticlePage() {
     setError("");
 
     try {
-      const response = await api.get("/articles");
+      const response = await api.getArticles();
 
-      // Menyesuaikan dengan response Laravel:
-      // { data: [...] }
-      const articleData = response.data?.data ?? response.data;
-
-      setArticles(Array.isArray(articleData) ? articleData : []);
+      setArticles(response.data);
     } catch (err) {
       console.error("Gagal mengambil artikel:", err);
       setError("Gagal memuat artikel. Silakan coba lagi.");
@@ -144,75 +140,75 @@ export default function ArticlePage() {
     };
 
     try {
-      if (editingArticle) {
-        // UPDATE
-        await api.put(`/articles/${editingArticle.id}`, payload);
+  if (editingArticle) {
+    // UPDATE
+    await api.updateArticle(editingArticle.id, payload);
 
-        setSuccess("Artikel berhasil diperbarui!");
-      } else {
-        // CREATE
-        await api.post("/articles", payload);
+    setSuccess("Artikel berhasil diperbarui!");
+  } else {
+    // CREATE
+    await api.createArticle(payload);
 
-        setSuccess("Artikel berhasil ditambahkan!");
-      }
+    setSuccess("Artikel berhasil ditambahkan!");
+  }
 
-      setShowModal(false);
-      setEditingArticle(null);
-      setArticleForm(initialForm);
+  setShowModal(false);
+  setEditingArticle(null);
+  setArticleForm(initialForm);
 
-      await fetchArticles();
-    } catch (err: any) {
-      console.error("Gagal menyimpan artikel:", err);
+  await fetchArticles();
+} catch (err: any) {
+  console.error("Gagal menyimpan artikel:", err);
 
-      const validationErrors = err.response?.data?.errors;
+  const validationErrors = err.data?.errors;
 
-      if (validationErrors) {
-        const firstError = Object.values(validationErrors)
-          .flat()
-          .find((message) => typeof message === "string");
+  if (validationErrors) {
+    const firstError = Object.values(validationErrors)
+      .flat()
+      .find((message) => typeof message === "string");
 
-        setError(
-          typeof firstError === "string"
-            ? firstError
-            : "Data artikel tidak valid.",
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-            "Gagal menyimpan artikel. Silakan coba lagi.",
-        );
-      }
-    } finally {
-      setSaving(false);
-    }
+    setError(
+      typeof firstError === "string"
+        ? firstError
+        : "Data artikel tidak valid."
+    );
+  } else {
+    setError(
+      err.data?.message ||
+        "Gagal menyimpan artikel. Silakan coba lagi."
+    );
+  }
+} finally {
+  setSaving(false);
+}
   };
 
   // DELETE: Menghapus artikel dari backend
   const handleDeleteArticle = async (id: number) => {
-    const confirmed = window.confirm(
-      "Apakah kamu yakin ingin menghapus artikel ini?",
+  const confirmed = window.confirm(
+    "Apakah kamu yakin ingin menghapus artikel ini?"
+  );
+
+  if (!confirmed) return;
+
+  setError("");
+  setSuccess("");
+
+  try {
+    await api.deleteArticle(id);
+
+    setSuccess("Artikel berhasil dihapus!");
+
+    await fetchArticles();
+  } catch (err: any) {
+    console.error("Gagal menghapus artikel:", err);
+
+    setError(
+      err.data?.message ||
+        "Gagal menghapus artikel. Silakan coba lagi."
     );
-
-    if (!confirmed) return;
-
-    setError("");
-    setSuccess("");
-
-    try {
-      await api.delete(`/articles/${id}`);
-
-      setSuccess("Artikel berhasil dihapus!");
-
-      await fetchArticles();
-    } catch (err: any) {
-      console.error("Gagal menghapus artikel:", err);
-
-      setError(
-        err.response?.data?.message ||
-          "Gagal menghapus artikel. Silakan coba lagi.",
-      );
-    }
-  };
+  }
+};
 
   // Filter artikel berdasarkan judul
   const filteredArticles = useMemo(() => {
@@ -679,4 +675,4 @@ export default function ArticlePage() {
       )}
     </div>
   );
-}
+};

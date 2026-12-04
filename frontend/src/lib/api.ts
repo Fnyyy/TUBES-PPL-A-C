@@ -35,7 +35,7 @@ export type ArticlePayload = {
   title: string;
   excerpt: string;
   content: string;
-  image_url?: string;
+  image_url?: string | null;
 };
 
 export const api = {
@@ -126,8 +126,11 @@ export type Article = {
   id: number;
   title: string;
   excerpt: string;
+  content: string;
   image_path: string | null;
+  image_url: string | null;
   created_at: string;
+  updated_at: string;
 };
 
 export type User = {

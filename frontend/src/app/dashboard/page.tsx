@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { api, DashboardReport, User } from '@/lib/api';
-import { useDebounce } from '@/lib/debounce';
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { api, DashboardReport, User } from "@/lib/api";
+import { useDebounce } from "@/lib/debounce";
 import {
   ShieldCheckIcon,
   SearchIcon,
@@ -12,28 +12,30 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   FileTextIcon,
-} from '@/components/Icons';
+} from "@/components/Icons";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Selected report for modal / response
-  const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(null);
-  const [replyMessage, setReplyMessage] = useState('');
+  const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(
+    null,
+  );
+  const [replyMessage, setReplyMessage] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [replyLoading, setReplyLoading] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('youtheal_token');
-    const storedUser = localStorage.getItem('youtheal_user');
+    const token = localStorage.getItem("youtheal_token");
+    const storedUser = localStorage.getItem("youtheal_user");
     if (!token) {
-      router.push('/login');
+      router.push("/login");
       return;
     }
     if (storedUser) {
@@ -50,7 +52,7 @@ export default function DashboardPage() {
     setLoading(true);
     try {
       const params: { status?: string; search?: string } = {};
-      if (status !== 'all') params.status = status;
+      if (status !== "all") params.status = status;
       if (query.trim()) params.search = query.trim();
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
@@ -83,9 +85,9 @@ export default function DashboardPage() {
     } catch {
       // ignore
     }
-    localStorage.removeItem('youtheal_token');
-    localStorage.removeItem('youtheal_user');
-    router.push('/login');
+    localStorage.removeItem("youtheal_token");
+    localStorage.removeItem("youtheal_user");
+    router.push("/login");
   };
 
   const handleUpdateStatus = async (newStatus: string) => {
@@ -94,10 +96,13 @@ export default function DashboardPage() {
     try {
       await api.updateReportStatus(selectedReport.id, newStatus);
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
-      setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
+      setSelectedReport({
+        ...selectedReport,
+        status: newStatus as DashboardReport["status"],
+      });
       loadReports();
     } catch {
-      alert('Gagal memperbarui status');
+      alert("Gagal memperbarui status");
     } finally {
       setUpdatingStatus(false);
     }
@@ -109,23 +114,25 @@ export default function DashboardPage() {
     setReplyLoading(true);
     try {
       await api.respondToReport(selectedReport.id, replyMessage.trim());
-      setActionSuccess('Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.');
-      setReplyMessage('');
+      setActionSuccess(
+        "Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.",
+      );
+      setReplyMessage("");
       loadReports();
     } catch {
-      alert('Gagal mengirim tanggapan');
+      alert("Gagal mengirim tanggapan");
     } finally {
       setReplyLoading(false);
     }
   };
 
-  const getStatusBadge = (status: DashboardReport['status']) => {
+  const getStatusBadge = (status: DashboardReport["status"]) => {
     switch (status) {
-      case 'Pending':
+      case "Pending":
         return <span className="badge badge-pending">Pending</span>;
-      case 'Investigating':
+      case "Investigating":
         return <span className="badge badge-investigating">Investigating</span>;
-      case 'Ditanggapi':
+      case "Ditanggapi":
         return <span className="badge badge-ditanggapi">Ditanggapi</span>;
       default:
         return <span className="badge badge-neutral">{status}</span>;
