@@ -15,4 +15,9 @@ class RekomendasiKuis extends Model
     {
         return $this->hasMany(SoalKuis::class, 'kuisrekomendasi_id');
     }
+
+    public function hasilKuis(): HasMany
+    {
+        return $this->hasMany(HasilKuis::class, 'kuisrekomendasi_id');
+    }
 }
