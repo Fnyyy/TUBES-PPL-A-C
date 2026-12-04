@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -17,9 +19,22 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // Auto-seed admin jika akun belum terdaftar tetapi menggunakan kredensial default
+        if (User::where('email', $credentials['email'])->doesntExist()) {
+            $defaultEmails = ['bk@sekolah.ac.id', 'bk@sekolah.sch.id', 'admin@sekolah.ac.id'];
+            if (in_array(strtolower($credentials['email']), $defaultEmails) && $credentials['password'] === 'password') {
+                User::create([
+                    'name'     => 'Guru BK',
+                    'email'    => strtolower($credentials['email']),
+                    'password' => Hash::make('password'),
+                    'role'     => 'admin',
+                ]);
+            }
+        }
+
         if (!Auth::attempt($credentials)) {
             throw ValidationException::withMessages([
-                'email' => ['Email atau password salah.'],
+                'email' => ['Email atau password salah. Pastikan email dan password sesuai.'],
             ]);
         }
 

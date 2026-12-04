@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, DashboardReport, User } from '@/lib/api';
+import Link from 'next/link'; // [PBI-16 CREATE]
+import { api, DashboardReport, User, MoodStatsResponse } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -12,6 +13,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   FileTextIcon,
+  ActivityIcon, // [PBI-16 READ]
 } from '@/components/Icons';
 
 export default function DashboardPage() {
@@ -21,6 +23,15 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // [PBI-16 READ] State Statistik Agregat Mood Siswa
+  const [moodStats, setMoodStats] = useState<MoodStatsResponse | null>(null);
+  const [moodLoading, setMoodLoading] = useState(false);
+  const [moodDaysRange, setMoodDaysRange] = useState<number>(7);
+  // [PBI-16 UPDATE] state rentang tanggal kustom
+  const [moodStart, setMoodStart] = useState('');
+  const [moodEnd, setMoodEnd] = useState('');
+  const [moodRangeError, setMoodRangeError] = useState<string | null>(null);
 
   // Selected report for modal / response
   const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(null);
@@ -44,7 +55,46 @@ export default function DashboardPage() {
       }
     }
     loadReports();
+    loadMoodStats(7);
   }, []);
+
+  // [PBI-16 READ + UPDATE] Statistik mood; days: 7/30/0(semua) atau -1 (rentang tanggal kustom)
+  const fmtDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const loadMoodStats = async (days: number = moodDaysRange, customStart = moodStart, customEnd = moodEnd) => {
+    setMoodLoading(true);
+    setMoodRangeError(null);
+    try {
+      const params: { start_date?: string; end_date?: string } = {};
+      if (days === -1) {
+        // [PBI-16 UPDATE] rentang waktu kustom
+        if (!customStart || !customEnd) {
+          setMoodRangeError('Isi tanggal mulai dan tanggal akhir.');
+          setMoodLoading(false);
+          return;
+        }
+        if (customEnd < customStart) {
+          setMoodRangeError('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+          setMoodLoading(false);
+          return;
+        }
+        params.start_date = customStart;
+        params.end_date = customEnd;
+      } else if (days > 0) {
+        const start = new Date();
+        start.setDate(start.getDate() - days);
+        params.start_date = fmtDate(start);
+        params.end_date = fmtDate(new Date());
+      }
+      const data = await api.getMoodStats(params);
+      setMoodStats(data);
+    } catch {
+      setMoodStats(null);
+    } finally {
+      setMoodLoading(false);
+    }
+  };
 
   const loadReports = async (query = searchQuery, status = filterStatus) => {
     setLoading(true);
@@ -142,14 +192,167 @@ export default function DashboardPage() {
             Masuk sebagai: <strong>{user?.name || user?.email || 'Staf Konseling'}</strong> ({user?.role || 'Staff'})
           </p>
         </div>
-        <button
-          onClick={handleLogout}
-          className="btn btn-secondary"
-          style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
-        >
-          <LogOutIcon size={15} />
-          Keluar
-        </button>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+          {/* [PBI-16 CREATE] Akses ke form tambah opsi mood bagi admin/staff */}
+          <Link
+            href="/dashboard/mood"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <span>😊</span> Kelola Opsi Mood
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <LogOutIcon size={15} />
+            Keluar
+          </button>
+        </div>
+      </div>
+
+      {/* [PBI-16 READ] Widget Statistik Agregat Kondisi Emosional Siswa (Mood Tracker) */}
+      <div style={{ padding: '1.5rem', marginBottom: '2.5rem', background: '#ffffff', borderRadius: 'var(--radius)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: 42, height: 42, borderRadius: '12px', background: 'var(--primary-subtle)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIcon size={22} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text)' }}>
+                Pemantauan Kondisi Emosional Siswa (Mood Tracker)
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Statistik agregat akumulasi klik mood anonim siswa dari beranda
+              </p>
+            </div>
+          </div>
+
+          {/* Filter Rentang Waktu (PBI-16 Update/Filter) */}
+          <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', background: 'var(--bg-elevated)', padding: '0.25rem 0.4rem', borderRadius: '10px' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)', margin: '0 0.35rem' }}>Rentang:</span>
+            {[
+              { label: '7 Hari', value: 7 },
+              { label: '30 Hari', value: 30 },
+              { label: 'Semua', value: 0 },
+            ].map((rng) => (
+              <button
+                key={rng.value}
+                type="button"
+                onClick={() => {
+                  setMoodDaysRange(rng.value);
+                  loadMoodStats(rng.value);
+                }}
+                className={`btn ${moodDaysRange === rng.value ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', borderRadius: '8px', border: 'none' }}
+              >
+                {rng.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* [PBI-16 UPDATE] Rentang tanggal kustom untuk grafik */}
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem', fontSize: '0.8rem' }}>
+          <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Kustom:</span>
+          <input type="date" className="form-input" value={moodStart} max={moodEnd || undefined} onChange={(e) => setMoodStart(e.target.value)} style={{ width: 'auto', fontSize: '0.8rem', padding: '0.3rem 0.5rem' }} />
+          <span>s/d</span>
+          <input type="date" className="form-input" value={moodEnd} min={moodStart || undefined} onChange={(e) => setMoodEnd(e.target.value)} style={{ width: 'auto', fontSize: '0.8rem', padding: '0.3rem 0.5rem' }} />
+          <button
+            type="button"
+            className={`btn ${moodDaysRange === -1 ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => {
+              setMoodDaysRange(-1);
+              loadMoodStats(-1, moodStart, moodEnd);
+            }}
+            style={{ fontSize: '0.75rem', padding: '0.3rem 0.75rem' }}
+          >
+            Terapkan
+          </button>
+          {moodRangeError && <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{moodRangeError}</span>}
+        </div>
+
+        {moodLoading ? (
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            Memuat statistik grafik mood...
+          </div>
+        ) : !moodStats || moodStats.total === 0 ? (
+          <div style={{ textAlign: 'center', padding: '2rem 1rem', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-sm)' }}>
+            <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>📊</div>
+            <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>
+              Belum ada data refleksi mood siswa pada rentang waktu ini
+            </p>
+            <p style={{ margin: '0.35rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Klik tombol mood di beranda (misal: Sedih, Cemas, atau Baik) untuk mencatat data awal.
+            </p>
+          </div>
+        ) : (
+          <div>
+            {/* KPI Summary Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div style={{ background: 'var(--primary-subtle)', border: '1px solid var(--primary-border)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-sm)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Total Refleksi Siswa
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--primary)', marginTop: '0.2rem' }}>
+                  {moodStats.total} <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>klik tercatat</span>
+                </div>
+              </div>
+
+              {moodStats.summary.length > 0 && (
+                <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Emosi Paling Sering Dirasakan
+                  </div>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>{moodStats.summary[0].emoji}</span>
+                    <span>{moodStats.summary[0].label}</span>
+                    <span style={{ fontSize: '0.825rem', color: 'var(--text-dim)', fontWeight: 600 }}>
+                      ({Math.round((moodStats.summary[0].total / moodStats.total) * 100)}%)
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Agregat Bar Charts */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                Grafik Distribusi Agregat:
+              </div>
+
+              {moodStats.summary.map((item) => {
+                const percentage = Math.round((item.total / (moodStats.total || 1)) * 100);
+                return (
+                  <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.875rem', fontWeight: 700 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <span style={{ fontSize: '1.1rem' }}>{item.emoji}</span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.825rem', fontFamily: 'monospace' }}>
+                        <strong style={{ color: 'var(--text)' }}>{item.total}</strong> ({percentage}%)
+                      </span>
+                    </div>
+
+                    <div style={{ width: '100%', height: '14px', background: 'var(--bg-elevated)', borderRadius: '9999px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${percentage}%`,
+                          height: '100%',
+                          background: item.color || 'var(--primary)',
+                          borderRadius: '9999px',
+                          transition: 'width 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Filter and Debounced Search Bar */}

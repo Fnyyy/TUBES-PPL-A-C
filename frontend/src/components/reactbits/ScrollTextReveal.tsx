@@ -21,7 +21,7 @@ export function ScrollTextReveal({
   as: Component = 'span',
   once = false,
 }: ScrollTextRevealProps) {
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<any>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
