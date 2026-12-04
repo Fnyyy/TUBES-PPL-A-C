@@ -11,7 +11,18 @@
 
 # Logs & Cache
 /backend/storage/logs/*.log
+/backend/storage/framework/sessions/*
+!/backend/storage/framework/sessions/.gitignore
 /backend/bootstrap/cache/*.php
+/backend/.phpunit.cache/
+
+# Laravel Dusk temporary artifacts
+/backend/tests/Browser/screenshots/*
+/backend/tests/Browser/console/*
+/backend/tests/Browser/source/*
+!/backend/tests/Browser/screenshots/.gitignore
+!/backend/tests/Browser/console/.gitignore
+!/backend/tests/Browser/source/.gitignore
 
 # Temporary
 powershell.cmd

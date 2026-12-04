@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\SoalKuis;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -42,6 +43,57 @@ class DatabaseSeeder extends Seeder
 
         foreach ($categories as $name) {
             Category::firstOrCreate(['name' => $name]);
+        }
+
+        // Soal kuis deteksi dini (PBI 13)
+        $soalKuis = [
+            [
+                'pertanyaan' => 'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
+                'pilihan_a'  => 'Ya, Berulang',
+                'pilihan_b'  => 'Hanya Sekali / Tidak',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 1,
+            ],
+            [
+                'pertanyaan' => 'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
+                'pilihan_a'  => 'Ya, Tetap Melanjutkan',
+                'pilihan_b'  => 'Tidak, Mereka Berhenti',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 2,
+            ],
+            [
+                'pertanyaan' => 'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
+                'pilihan_a'  => 'Ya, Ada Ketimpangan',
+                'pilihan_b'  => 'Tidak, Hubungan Setara',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 3,
+            ],
+            [
+                'pertanyaan' => 'Apakah kamu merasa takut atau cemas untuk pergi ke sekolah karena perlakuan ini?',
+                'pilihan_a'  => 'Ya, Sangat Mengganggu',
+                'pilihan_b'  => 'Tidak, Biasa Saja',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 4,
+            ],
+            [
+                'pertanyaan' => 'Apakah perlakuan tersebut membuatmu kehilangan teman atau dijauhi lingkungan?',
+                'pilihan_a'  => 'Ya, Saya Dijauhi',
+                'pilihan_b'  => 'Tidak, Saya Tetap Punya Teman',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 5,
+            ],
+        ];
+
+        foreach ($soalKuis as $soal) {
+            SoalKuis::updateOrCreate(
+                ['pertanyaan' => $soal['pertanyaan']],
+                $soal + ['status' => 'aktif']
+            );
         }
     }
 }
