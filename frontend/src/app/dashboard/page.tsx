@@ -13,6 +13,7 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   FileTextIcon,
+  ActivityIcon,
 } from '@/components/Icons';
 
 export default function DashboardPage() {
@@ -144,6 +145,14 @@ export default function DashboardPage() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/hasil-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <ActivityIcon size={15} />
+            Statistik Kuis
+          </Link>
           <Link
             href="/dashboard/soal-kuis"
             className="btn btn-secondary"

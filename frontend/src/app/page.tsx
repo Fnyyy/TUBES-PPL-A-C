@@ -26,7 +26,9 @@ import YouthHealLogo from '@/components/YouthHealLogo';
 import { api } from '@/lib/api';
 import type { SoalKuis } from '@/lib/api';
 
-type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'>;
+type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
+  id_soal?: number;
+};
 
 // Fallback agar widget tetap berfungsi saat API belum dapat diakses.
 const FALLBACK_QUIZ: QuizItem[] = [
@@ -97,6 +99,7 @@ export default function HomePage() {
   const [quizQuestions, setQuizQuestions] = useState<QuizItem[]>(FALLBACK_QUIZ);
   const [quizStep, setQuizStep] = useState(1);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswers, setQuizAnswers] = useState<{ id_soal: number; pilihan: 'a' | 'b' }[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -126,14 +129,30 @@ export default function HomePage() {
   );
   const quizPassed = maxQuizScore > 0 && quizScore >= Math.ceil(maxQuizScore / 2);
 
-  const handleQuizAnswer = (weight: number) => {
-    setQuizScore((prev) => prev + weight);
+  const handleQuizAnswer = (weight: number, pilihan: 'a' | 'b', idSoal?: number) => {
+    const nextScore = quizScore + weight;
+    const nextAnswers = idSoal ? [...quizAnswers, { id_soal: idSoal, pilihan }] : quizAnswers;
+    const isLast = quizStep >= quizQuestions.length;
+
+    setQuizScore(nextScore);
+    setQuizAnswers(nextAnswers);
     setQuizStep((prev) => prev + 1);
+
+    if (isLast) {
+      const payload =
+        nextAnswers.length > 0
+          ? { answers: nextAnswers }
+          : { skor_total: nextScore, skor_maksimal: maxQuizScore };
+      api.submitQuiz(payload).catch(() => {
+        // Pencatatan hasil bersifat non-blocking agar UX siswa tetap lancar.
+      });
+    }
   };
 
   const resetQuiz = () => {
     setQuizStep(1);
     setQuizScore(0);
+    setQuizAnswers([]);
   };
 
   const categories = [
@@ -401,10 +420,10 @@ export default function HomePage() {
                           [{quizStep}/{quizQuestions.length}] {question.pertanyaan}
                         </p>
                         <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
-                          <button className="btn-pill-primary" onClick={() => handleQuizAnswer(question.bobot_a)} style={{ padding: '0.6rem 1.3rem' }}>
+                          <button className="btn-pill-primary" onClick={() => handleQuizAnswer(question.bobot_a, 'a', question.id_soal)} style={{ padding: '0.6rem 1.3rem' }}>
                             {question.pilihan_a}
                           </button>
-                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
+                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b, 'b', question.id_soal)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
                             {question.pilihan_b}
                           </button>
                         </div>

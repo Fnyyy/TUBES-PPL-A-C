@@ -39,6 +39,11 @@ export const api = {
   getArticles: () => request<{ data: Article[] }>('/articles'),
   getQuizQuestions: () =>
     request<{ data: SoalKuis[] }>('/kuis/soal', { cache: 'no-store' }),
+  submitQuiz: (payload: QuizSubmitPayload) =>
+    request<{ message: string; data: HasilKuis }>('/kuis/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   // Auth
   login: (email: string, password: string) =>
@@ -64,6 +69,23 @@ export const api = {
     }),
   deleteQuizQuestion: (id: number) =>
     request<{ message: string }>(`/admin/soal-kuis/${id}`, { method: 'DELETE' }),
+
+  // Admin: Hasil & Statistik Kuis (PBI 14)
+  getAdminQuizStats: (period: 'week' | 'month' | 'all' = 'all') =>
+    request<HasilKuisStatistik>('/admin/hasil-kuis/statistik', {
+      params: { period },
+      cache: 'no-store',
+    }),
+  updateQuizResultCategory: (id: number, kategori_hasil: string) =>
+    request<{ message: string; data: HasilKuis }>(`/admin/hasil-kuis/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ kategori_hasil }),
+    }),
+  deleteQuizResultsBefore: (before: string) =>
+    request<{ message: string; deleted_count: number; before: string }>('/admin/hasil-kuis', {
+      method: 'DELETE',
+      params: { before },
+    }),
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: { status?: string; search?: string }) =>
@@ -145,3 +167,43 @@ export type SoalKuisInput = {
   status: 'aktif' | 'nonaktif';
   urutan: number;
 };
+
+export type QuizSubmitPayload =
+  | { answers: { id_soal: number; pilihan: 'a' | 'b' }[] }
+  | { skor_total: number; skor_maksimal: number };
+
+export type HasilKuis = {
+  id: number;
+  skor_total: number;
+  skor_maksimal: number;
+  kategori_hasil: string;
+  kuisrekomendasi_id: number | null;
+  tanggal: string;
+};
+
+export type HasilKuisBreakdown = {
+  kategori: string;
+  jumlah: number;
+  persentase: number;
+};
+
+export type HasilKuisStatistik = {
+  period: 'week' | 'month' | 'all';
+  total: number;
+  breakdown: HasilKuisBreakdown[];
+  data: HasilKuis[];
+};
+
+export function extractApiError(err: unknown): string {
+  const apiErr = err as {
+    status?: number;
+    data?: { message?: string; errors?: Record<string, string[]> };
+  };
+
+  if (apiErr?.data?.errors) {
+    const first = Object.values(apiErr.data.errors).flat()[0];
+    if (first) return first;
+  }
+
+  return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+}

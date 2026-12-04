@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, SoalKuis } from '@/lib/api';
+import { api, extractApiError, SoalKuis } from '@/lib/api';
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -35,20 +35,6 @@ const EMPTY_FORM: FormState = {
 
 type Feedback = { type: 'success' | 'error'; text: string };
 
-function extractError(err: unknown): string {
-  const apiErr = err as {
-    status?: number;
-    data?: { message?: string; errors?: Record<string, string[]> };
-  };
-
-  if (apiErr?.data?.errors) {
-    const first = Object.values(apiErr.data.errors).flat()[0];
-    if (first) return first;
-  }
-
-  return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
-}
-
 export default function SoalKuisPage() {
   const router = useRouter();
   const [items, setItems] = useState<SoalKuis[]>([]);
@@ -76,7 +62,7 @@ export default function SoalKuisPage() {
       const res = await api.getAdminQuizQuestions();
       setItems(res.data || []);
     } catch (err) {
-      setFeedback({ type: 'error', text: extractError(err) });
+      setFeedback({ type: 'error', text: extractApiError(err) });
       setItems([]);
     } finally {
       setLoading(false);
@@ -134,7 +120,7 @@ export default function SoalKuisPage() {
       setModalOpen(false);
       await load();
     } catch (err) {
-      setFeedback({ type: 'error', text: extractError(err) });
+      setFeedback({ type: 'error', text: extractApiError(err) });
     } finally {
       setSaving(false);
     }
@@ -149,7 +135,7 @@ export default function SoalKuisPage() {
       setFeedback({ type: 'success', text: `Soal berhasil di-set ${nextStatus}.` });
       await load();
     } catch (err) {
-      setFeedback({ type: 'error', text: extractError(err) });
+      setFeedback({ type: 'error', text: extractApiError(err) });
     } finally {
       setBusyId(null);
     }
@@ -168,7 +154,7 @@ export default function SoalKuisPage() {
       setFeedback({ type: 'success', text: 'Soal kuis berhasil dihapus.' });
       await load();
     } catch (err) {
-      setFeedback({ type: 'error', text: extractError(err) });
+      setFeedback({ type: 'error', text: extractApiError(err) });
     } finally {
       setBusyId(null);
     }
