@@ -1,0 +1,17 @@
+# Dependencies & Build
+/backend/vendor/
+/frontend/node_modules/
+/frontend/.next/
+/frontend/next-env.d.ts
+
+# Environment & Secrets
+.env
+/backend/.env
+/frontend/.env*
+
+# Logs & Cache
+/backend/storage/logs/*.log
+/backend/bootstrap/cache/*.php
+
+# Temporary
+powershell.cmd
