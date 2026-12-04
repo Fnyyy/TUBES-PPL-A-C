@@ -12,11 +12,14 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   FileTextIcon,
+  MegaphoneIcon,
 } from '@/components/Icons';
+import AnnouncementManager from '@/components/AnnouncementManager';
 
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -135,7 +138,7 @@ export default function DashboardPage() {
   return (
     <div className="container" style={{ padding: '7rem 1.5rem 5rem' }}>
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>Portal Konselor BK</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
@@ -152,6 +155,34 @@ export default function DashboardPage() {
         </button>
       </div>
 
+      {/* Section Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.75rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`btn ${activeTab === 'reports' ? 'btn-primary' : 'btn-secondary'}`}
+          style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+        >
+          <FileTextIcon size={16} />
+          Laporan Siswa
+        </button>
+        {user?.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('announcements')}
+            className={`btn ${activeTab === 'announcements' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+          >
+            <MegaphoneIcon size={16} />
+            Pengumuman &amp; Mitra
+          </button>
+        )}
+      </div>
+
+      {activeTab === 'announcements' && user?.role === 'admin' ? (
+        <AnnouncementManager />
+      ) : (
+        <>
       {/* Filter and Debounced Search Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -368,6 +399,8 @@ export default function DashboardPage() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

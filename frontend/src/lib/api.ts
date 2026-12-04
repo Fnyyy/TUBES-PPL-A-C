@@ -37,6 +37,7 @@ export const api = {
   submitReport: (data: FormData) => request<{ message: string; tracking_code: string }>('/reports', { method: 'POST', body: data }),
   trackReport: (code: string) => request<{ report: TrackResult }>(`/reports/track/${code}`),
   getArticles: () => request<{ data: Article[] }>('/articles'),
+  getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
 
   // Auth
   login: (email: string, password: string) =>
@@ -59,6 +60,24 @@ export const api = {
     request<{ message: string; response: unknown }>(`/reports/${id}/respond`, {
       method: 'POST',
       body: JSON.stringify({ message }),
+    }),
+
+  // Admin Announcements
+  getAdminAnnouncements: (params?: { status?: string; search?: string; category?: string }) =>
+    request<{ data: Announcement[] }>('/admin/announcements', { params }),
+  createAnnouncement: (payload: AnnouncementPayload) =>
+    request<{ message: string; data: Announcement }>('/admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAnnouncement: (id: number, payload: Partial<AnnouncementPayload>) =>
+    request<{ message: string; data: Announcement }>(`/admin/announcements/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteAnnouncement: (id: number) =>
+    request<{ message: string }>(`/admin/announcements/${id}`, {
+      method: 'DELETE',
     }),
 };
 
@@ -102,4 +121,32 @@ export type User = {
   name: string;
   email: string;
   role: string;
+};
+
+export type AnnouncementCategory = 'kampanye' | 'sekolah' | 'mitra' | 'umum';
+export type AnnouncementStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+
+export type Announcement = {
+  id: number;
+  title: string;
+  content: string;
+  category: AnnouncementCategory;
+  partner_name: string | null;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  status: AnnouncementStatus;
+  author?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type AnnouncementPayload = {
+  title: string;
+  content: string;
+  category?: AnnouncementCategory;
+  partner_name?: string | null;
+  start_date: string;
+  end_date: string;
+  is_active?: boolean;
 };

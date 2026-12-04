@@ -23,6 +23,7 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
+import AnnouncementBanner from '@/components/AnnouncementBanner';
 
 export default function HomePage() {
   // Typewriter effect
@@ -133,6 +134,8 @@ export default function HomePage() {
         }}
       >
         <BullyingIllustrationBackground variant="hero" />
+
+        <AnnouncementBanner />
 
         <div className="container" style={{ position: 'relative', zIndex: 2, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3.5rem', alignItems: 'center' }}>
           <div>

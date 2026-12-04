@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ReportController;
@@ -14,6 +15,7 @@ Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
+Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 
 // Protected routes (staff only)
 Route::middleware('auth:sanctum')->group(function () {
@@ -22,4 +24,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/reports', [ReportController::class, 'index']);
     Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus']);
     Route::post('/reports/{report}/respond', [ReportController::class, 'respond']);
+});
+
+// Admin announcement management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
 });
