@@ -49,7 +49,7 @@ export const api = {
   trackReport: (code: string) =>
     request<{ report: TrackResult }>(`/reports/track/${code}`),
 
-  getArticles: () => request<{ data: Article[] }>("/articles"),
+  getArticles: () => request<{ data: Article[]; total: number }>("/articles"),
 
   createArticle: (data: ArticlePayload) =>
     request<{ message: string; data: Article }>("/articles", {
