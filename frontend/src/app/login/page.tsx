@@ -44,7 +44,7 @@ export default function LoginPage() {
         </div>
         <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.4rem' }}>
           <span className="text-mask-wrapper">
-            <span className="text-mask-reveal delay-100">Portal Konselor </span>
+            <span className="text-mask-reveal delay-100">Portal Konselor</span>{' '}
             <span className="text-mask-reveal delay-200 text-mask-shimmer" style={{ fontWeight: 800 }}>
               BK
             </span>

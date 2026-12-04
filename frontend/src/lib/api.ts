@@ -37,6 +37,8 @@ export const api = {
   submitReport: (data: FormData) => request<{ message: string; tracking_code: string }>('/reports', { method: 'POST', body: data }),
   trackReport: (code: string) => request<{ report: TrackResult }>(`/reports/track/${code}`),
   getArticles: () => request<{ data: Article[] }>('/articles'),
+  getQuizQuestions: () =>
+    request<{ data: SoalKuis[] }>('/kuis/soal', { cache: 'no-store' }),
 
   // Auth
   login: (email: string, password: string) =>
@@ -46,6 +48,22 @@ export const api = {
     }),
   logout: () => request<{ message: string }>('/logout', { method: 'POST' }),
   getMe: () => request<{ user: User }>('/me'),
+
+  // Admin: Soal Kuis (PBI 13)
+  getAdminQuizQuestions: () =>
+    request<{ data: SoalKuis[] }>('/admin/soal-kuis', { cache: 'no-store' }),
+  createQuizQuestion: (data: SoalKuisInput) =>
+    request<{ message: string; data: SoalKuis }>('/admin/soal-kuis', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateQuizQuestion: (id: number, data: Partial<SoalKuisInput>) =>
+    request<{ message: string; data: SoalKuis }>(`/admin/soal-kuis/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteQuizQuestion: (id: number) =>
+    request<{ message: string }>(`/admin/soal-kuis/${id}`, { method: 'DELETE' }),
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: { status?: string; search?: string }) =>
@@ -102,4 +120,28 @@ export type User = {
   name: string;
   email: string;
   role: string;
+};
+
+export type SoalKuis = {
+  id_soal: number;
+  pertanyaan: string;
+  pilihan_a: string;
+  pilihan_b: string;
+  bobot_a: number;
+  bobot_b: number;
+  status: 'aktif' | 'nonaktif';
+  urutan: number;
+  kuisrekomendasi_id: number | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SoalKuisInput = {
+  pertanyaan: string;
+  pilihan_a: string;
+  pilihan_b: string;
+  bobot_a: number;
+  bobot_b: number;
+  status: 'aktif' | 'nonaktif';
+  urutan: number;
 };

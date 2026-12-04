@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
@@ -142,14 +143,24 @@ export default function DashboardPage() {
             Masuk sebagai: <strong>{user?.name || user?.email || 'Staf Konseling'}</strong> ({user?.role || 'Staff'})
           </p>
         </div>
-        <button
-          onClick={handleLogout}
-          className="btn btn-secondary"
-          style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
-        >
-          <LogOutIcon size={15} />
-          Keluar
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/soal-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <FileTextIcon size={15} />
+            Kelola Soal Kuis
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <LogOutIcon size={15} />
+            Keluar
+          </button>
+        </div>
       </div>
 
       {/* Filter and Debounced Search Bar */}

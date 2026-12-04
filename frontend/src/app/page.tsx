@@ -23,6 +23,35 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
+import { api } from '@/lib/api';
+import type { SoalKuis } from '@/lib/api';
+
+type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'>;
+
+// Fallback agar widget tetap berfungsi saat API belum dapat diakses.
+const FALLBACK_QUIZ: QuizItem[] = [
+  {
+    pertanyaan: 'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
+    pilihan_a: 'Ya, Berulang',
+    pilihan_b: 'Hanya Sekali / Tidak',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+  {
+    pertanyaan: 'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
+    pilihan_a: 'Ya, Tetap Melanjutkan',
+    pilihan_b: 'Tidak, Mereka Berhenti',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+  {
+    pertanyaan: 'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
+    pilihan_a: 'Ya, Ada Ketimpangan',
+    pilihan_b: 'Tidak, Hubungan Setara',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+];
 
 export default function HomePage() {
   // Typewriter effect
@@ -64,13 +93,41 @@ export default function HomePage() {
     baik: 'Senang mendengarnya. Terus saling jaga dan jadilah teman yang peduli bagi sesama di sekolah.',
   };
 
-  // Bullying screener quiz
+  // Bullying screener quiz (soal ditarik dari endpoint publik PBI 13)
+  const [quizQuestions, setQuizQuestions] = useState<QuizItem[]>(FALLBACK_QUIZ);
   const [quizStep, setQuizStep] = useState(1);
   const [quizScore, setQuizScore] = useState(0);
 
-  const handleQuizAnswer = (isBullyFactor: boolean) => {
-    const newScore = isBullyFactor ? quizScore + 1 : quizScore;
-    setQuizScore(newScore);
+  useEffect(() => {
+    let active = true;
+
+    api
+      .getQuizQuestions()
+      .then((res) => {
+        const list = (res.data || []).filter(
+          (q) => q.pertanyaan && q.pilihan_a && q.pilihan_b
+        );
+        if (active && list.length > 0) {
+          setQuizQuestions(list);
+        }
+      })
+      .catch(() => {
+        // Gunakan FALLBACK_QUIZ jika endpoint publik belum tersedia.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const maxQuizScore = quizQuestions.reduce(
+    (total, q) => total + Math.max(q.bobot_a, q.bobot_b),
+    0
+  );
+  const quizPassed = maxQuizScore > 0 && quizScore >= Math.ceil(maxQuizScore / 2);
+
+  const handleQuizAnswer = (weight: number) => {
+    setQuizScore((prev) => prev + weight);
     setQuizStep((prev) => prev + 1);
   };
 
@@ -331,50 +388,33 @@ export default function HomePage() {
                 </ScrollReveal>
                 <ScrollReveal delay={320} distance={14}>
                   <p style={{ fontSize: '0.875rem', color: '#cbd5e1', marginBottom: '1.75rem', lineHeight: 1.6 }}>
-                    Jawab 3 pertanyaan objektif ini untuk mengenali situasi yang sedang kamu hadapi di sekolah.
+                    Jawab {quizQuestions.length} pertanyaan objektif ini untuk mengenali situasi yang sedang kamu hadapi di sekolah.
                   </p>
                 </ScrollReveal>
 
                 <ScrollReveal delay={380} distance={16}>
-                  {quizStep === 1 && (
-                    <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [1/3] Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Berulang</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Hanya Sekali / Tidak</button>
+                  {quizStep <= quizQuestions.length && (() => {
+                    const question = quizQuestions[quizStep - 1];
+                    return (
+                      <div>
+                        <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
+                          [{quizStep}/{quizQuestions.length}] {question.pertanyaan}
+                        </p>
+                        <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                          <button className="btn-pill-primary" onClick={() => handleQuizAnswer(question.bobot_a)} style={{ padding: '0.6rem 1.3rem' }}>
+                            {question.pilihan_a}
+                          </button>
+                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
+                            {question.pilihan_b}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
-                  {quizStep === 2 && (
+                  {quizStep > quizQuestions.length && (
                     <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [2/3] Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Tetap Melanjutkan</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Tidak, Mereka Berhenti</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {quizStep === 3 && (
-                    <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [3/3] Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Ada Ketimpangan</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Tidak, Hubungan Setara</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {quizStep > 3 && (
-                    <div>
-                      {quizScore >= 2 ? (
+                      {quizPassed ? (
                         <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', padding: '1.35rem', borderRadius: '18px' }}>
                           <div style={{ fontWeight: 800, color: '#fca5a5', marginBottom: '0.4rem', fontSize: '1rem' }}>
                             ⚠ Indikasi Kuat Perundungan
