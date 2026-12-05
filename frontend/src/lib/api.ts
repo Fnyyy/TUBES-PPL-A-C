@@ -270,6 +270,31 @@ export const api = {
       method: 'DELETE',
     }),
 
+  // PBI-01: pengelolaan institusi mitra (Super Admin, permission institutions.manage)
+  getManagedInstitutions: (filters: { search?: string; is_active?: '1' | '0' } = {}) => {
+    const params: Record<string, string> = {};
+    if (filters.search) params.search = filters.search;
+    if (filters.is_active) params.is_active = filters.is_active;
+    return request<{ data: ManagedInstitution[] }>('/v1/institutions', { params });
+  },
+
+  createInstitution: (data: InstitutionPayload) =>
+    request<{ data: ManagedInstitution }>('/v1/institutions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateInstitution: (id: number, data: Partial<InstitutionPayload>) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deactivateInstitution: (id: number) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}/deactivate`, {
+      method: 'PATCH',
+    }),
+
   updateCounselorAvailability: (
     id: number,
     availability: string[]
@@ -401,6 +426,27 @@ export type PartnerInstitution = {
   id: number;
   name: string;
   institution_type: string;
+};
+
+export type InstitutionType = 'school' | 'university' | 'other';
+
+// PBI-01: institusi mitra untuk halaman pengelolaan (termasuk yang nonaktif)
+export type ManagedInstitution = {
+  id: number;
+  name: string;
+  code: string;
+  institution_type: InstitutionType;
+  address: string | null;
+  is_active: boolean;
+  reports_count?: number;
+};
+
+export type InstitutionPayload = {
+  name: string;
+  code: string;
+  institution_type: InstitutionType;
+  address?: string | null;
+  is_active?: boolean;
 };
 
 export type Article = {
