@@ -140,11 +140,17 @@ class ReportController extends Controller
         $filters = $request->validate([
             'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
             'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
         ]);
 
         $reports = $this->accessibleReports($request)
-            ->with('category')
+            ->with(['category', 'institution:id,name'])
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            // Kanal pelaporan: Publik vs Sekolah Mitra
+            ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
+            // Tingkat urgensi
+            ->when($filters['severity'] ?? null, fn (Builder $q, string $severity) => $q->where('severity', $severity))
             ->when($filters['search'] ?? null, function (Builder $q, string $search) {
                 // Cari berdasarkan kode tiket, deskripsi, atau lokasi kejadian.
                 $q->where(function (Builder $inner) use ($search) {
