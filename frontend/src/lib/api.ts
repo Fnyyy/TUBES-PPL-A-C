@@ -31,12 +31,44 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
   return res.json();
 }
 
+export type ArticlePayload = {
+  title: string;
+  excerpt: string;
+  content: string;
+  image_url?: string | null;
+};
+
 export const api = {
   // Public
-  getCategories: () => request<{ id: number; name: string }[]>('/categories'),
-  submitReport: (data: FormData) => request<{ message: string; tracking_code: string }>('/reports', { method: 'POST', body: data }),
-  trackReport: (code: string) => request<{ report: TrackResult }>(`/reports/track/${code}`),
-  getArticles: () => request<{ data: Article[] }>('/articles'),
+  getCategories: () => request<{ id: number; name: string }[]>("/categories"),
+  submitReport: (data: FormData) =>
+    request<{ message: string; tracking_code: string }>("/reports", {
+      method: "POST",
+      body: data,
+    }),
+  trackReport: (code: string) =>
+    request<{ report: TrackResult }>(`/reports/track/${code}`),
+
+  getArticles: () => request<{ data: Article[]; total: number }>("/articles"),
+
+  createArticle: (data: ArticlePayload) =>
+    request<{ message: string; data: Article }>("/articles", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  updateArticle: (id: number, data: ArticlePayload) =>
+    request<{ message: string; data: Article }>(`/articles/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  deleteArticle: (id: number) =>
+    request<{ message: string }>(`/articles/${id}`, {
+      method: "DELETE",
+    }),
+
+  // Kuis (PBI 13/14)
   getQuizQuestions: () =>
     request<{ data: SoalKuis[] }>('/kuis/soal', { cache: 'no-store' }),
   submitQuiz: (payload: QuizSubmitPayload) =>
@@ -47,12 +79,12 @@ export const api = {
 
   // Auth
   login: (email: string, password: string) =>
-    request<{ user: User; token: string }>('/login', {
-      method: 'POST',
+    request<{ user: User; token: string }>("/login", {
+      method: "POST",
       body: JSON.stringify({ email, password }),
     }),
-  logout: () => request<{ message: string }>('/logout', { method: 'POST' }),
-  getMe: () => request<{ user: User }>('/me'),
+  logout: () => request<{ message: string }>("/logout", { method: "POST" }),
+  getMe: () => request<{ user: User }>("/me"),
 
   // Admin: Soal Kuis (PBI 13)
   getAdminQuizQuestions: () =>
@@ -89,15 +121,18 @@ export const api = {
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: { status?: string; search?: string }) =>
-    request<{ data: DashboardReport[] }>('/dashboard/reports', { params }),
+    request<{ data: DashboardReport[] }>("/dashboard/reports", { params }),
   updateReportStatus: (id: number, status: string) =>
-    request<{ message: string; report: DashboardReport }>(`/reports/${id}/status`, {
-      method: 'PUT',
-      body: JSON.stringify({ status }),
-    }),
+    request<{ message: string; report: DashboardReport }>(
+      `/reports/${id}/status`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      },
+    ),
   respondToReport: (id: number, message: string) =>
     request<{ message: string; response: unknown }>(`/reports/${id}/respond`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({ message }),
     }),
 };
@@ -133,8 +168,11 @@ export type Article = {
   id: number;
   title: string;
   excerpt: string;
+  content: string;
   image_path: string | null;
+  image_url: string | null;
   created_at: string;
+  updated_at: string;
 };
 
 export type User = {

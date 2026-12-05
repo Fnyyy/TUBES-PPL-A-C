@@ -23,6 +23,7 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
+import ArticleSection from '@/components/ArticleSection';
 import { api } from '@/lib/api';
 import type { SoalKuis } from '@/lib/api';
 
@@ -631,6 +632,9 @@ export default function HomePage() {
         </div>
         </div>
       </section>
+
+      {/* Berita / Artikel */}
+      <ArticleSection />
 
       {/* Emergency Crisis Hotlines */}
       <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #091225 0%, #172554 100%)' }}>
