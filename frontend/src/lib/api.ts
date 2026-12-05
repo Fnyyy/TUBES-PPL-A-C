@@ -78,6 +78,8 @@ export const api = {
     }),
   trackReport: (code: string) =>
     request<{ report: TrackResult }>(`/reports/track/${code}`),
+  // PBI-01: daftar sekolah/institusi mitra aktif
+  getInstitutions: () => request<{ data: PartnerInstitution[] }>('/institutions'),
 
   getArticles: () => request<{ data: Article[]; total: number }>("/articles"),
 
@@ -153,8 +155,24 @@ export const api = {
     }),
 
   // Dashboard (Staff BK)
-  getDashboardReports: (params?: { status?: string; search?: string }) =>
+  getDashboardReports: (params?: DashboardReportFilters) =>
     request<{ data: DashboardReport[] }>("/dashboard/reports", { params }),
+  // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
+  getReportDetail: (id: number) =>
+    request<{ data: DashboardReport }>(`/reports/${id}`, { cache: 'no-store' }),
+  // PBI-02: ambil file bukti lewat endpoint terautentikasi (bukan URL publik)
+  getReportEvidence: async (id: number): Promise<Blob> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('youtheal_token') : null;
+    const res = await fetch(`${API_BASE}/reports/${id}/evidence`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw { status: res.status, data: body };
+    }
+    return res.blob();
+  },
   updateReportStatus: (id: number, status: string) =>
     request<{ message: string; report: DashboardReport }>(
       `/reports/${id}/status`,
@@ -163,10 +181,11 @@ export const api = {
         body: JSON.stringify({ status }),
       },
     ),
-  respondToReport: (id: number, message: string) =>
-    request<{ message: string; response: unknown }>(`/reports/${id}/respond`, {
+  // PBI-03: isInternal = memo rujukan internal (tidak terlihat oleh pelapor)
+  respondToReport: (id: number, message: string, isInternal = false) =>
+    request<{ message: string; response: ReportResponseItem }>(`/reports/${id}/respond`, {
       method: "POST",
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, is_internal: isInternal }),
     }),
 
   // Admin Announcements
@@ -322,7 +341,36 @@ export type DashboardReport = {
   photo_path: string | null;
   status: 'Pending' | 'Investigating' | 'Ditanggapi';
   created_at: string;
-  responses?: { id: number; message: string; user?: { name: string }; created_at: string }[];
+  // PBI-01: kanal pelaporan
+  source?: ReportSource;
+  institution_id?: number | null;
+  institution?: { id: number; name: string } | null;
+  responses?: ReportResponseItem[];
+};
+
+export type ReportSource = 'public' | 'school';
+
+export type DashboardReportFilters = {
+  status?: string;
+  search?: string;
+  source?: ReportSource;
+  severity?: string;
+};
+
+// PBI-03: tanggapan untuk pelapor atau memo rujukan internal
+export type ReportResponseItem = {
+  id: number;
+  message: string;
+  is_internal?: boolean;
+  user?: { name: string };
+  created_at: string;
+};
+
+// PBI-01: institusi mitra untuk laporan terafiliasi sekolah
+export type PartnerInstitution = {
+  id: number;
+  name: string;
+  institution_type: string;
 };
 
 export type Article = {
