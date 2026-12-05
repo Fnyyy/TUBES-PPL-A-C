@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { api, extractApiError } from '@/lib/api';
 import type { PartnerInstitution, ReportSource } from '@/lib/api';
 import {
   FileTextIcon,
@@ -147,8 +147,15 @@ export default function ReportPage() {
       const res = await api.submitReport(formData);
       setSuccessCode(res.tracking_code);
     } catch (err: unknown) {
-      const apiErr = err as { status?: number; data?: { message?: string } };
-      setError(apiErr?.data?.message || 'Gagal mengirim laporan. Pastikan koneksi server tersedia.');
+      const apiErr = err as { status?: number };
+      // Tampilkan pesan validasi spesifik dari server (mis. ukuran bukti, tanggal kejadian).
+      setError(
+        apiErr?.status === 422
+          ? extractApiError(err)
+          : !apiErr?.status
+            ? 'Gagal mengirim laporan. Pastikan koneksi server tersedia.'
+            : extractApiError(err),
+      );
     } finally {
       setLoading(false);
     }
