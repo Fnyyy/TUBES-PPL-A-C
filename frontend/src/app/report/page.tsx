@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import type { PartnerInstitution, ReportSource } from '@/lib/api';
 import {
   FileTextIcon,
   UploadIcon,
@@ -22,6 +23,12 @@ export default function ReportPage() {
   const [incidentLocation, setIncidentLocation] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
+
+  // PBI-01: tipe pelaporan — umum/independen atau terafiliasi sekolah mitra
+  const [source, setSource] = useState<ReportSource>('public');
+  const [institutionId, setInstitutionId] = useState('');
+  const [institutions, setInstitutions] = useState<PartnerInstitution[]>([]);
+  const [institutionsError, setInstitutionsError] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +58,11 @@ export default function ReportPage() {
       .catch(() => {
         // tetap memakai daftar fallback
       });
+
+    api
+      .getInstitutions()
+      .then((res) => setInstitutions(res.data))
+      .catch(() => setInstitutionsError(true));
   }, []);
 
   const severities = [
@@ -65,11 +77,17 @@ export default function ReportPage() {
       setError('Deskripsi kejadian harus berisi minimal 30 karakter agar dapat ditelaah dengan baik.');
       return;
     }
+    if (source === 'school' && !institutionId) {
+      setError('Pilih sekolah/institusi mitra tujuan laporan, atau ubah tipe pelaporan menjadi Umum.');
+      return;
+    }
 
     setLoading(true);
     setError(null);
 
     const formData = new FormData();
+    formData.append('source', source);
+    if (source === 'school') formData.append('institution_id', institutionId);
     formData.append('category_id', categoryId);
     formData.append('severity', severity);
     if (perpetrator.trim()) formData.append('perpetrator_name', perpetrator.trim());
@@ -169,8 +187,70 @@ export default function ReportPage() {
             </div>
           )}
 
-          {/* Kategori */}
+          {/* PBI-01: Tipe Pelaporan */}
           <div className="form-group">
+            <label className="form-label">Tipe Pelaporan</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
+              {[
+                { value: 'public' as const, title: 'Umum / Independen', desc: 'Ditangani konselor publik YouthHeal' },
+                { value: 'school' as const, title: 'Afiliasi Sekolah / Kampus Mitra', desc: 'Diteruskan ke Guru BK institusi terpilih' },
+              ].map((opt) => (
+                <label
+                  key={opt.value}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: `1px solid ${source === opt.value ? 'var(--primary)' : 'var(--border)'}`,
+                    background: source === opt.value ? 'var(--primary-subtle)' : 'var(--bg-card)',
+                    cursor: 'pointer',
+                    transition: 'var(--transition)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <input
+                      type="radio"
+                      name="source"
+                      value={opt.value}
+                      checked={source === opt.value}
+                      onChange={() => setSource(opt.value)}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{opt.title}</span>
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{opt.desc}</span>
+                </label>
+              ))}
+            </div>
+
+            {source === 'school' && (
+              <div style={{ marginTop: '0.85rem' }}>
+                <select
+                  className="form-input"
+                  value={institutionId}
+                  onChange={(e) => setInstitutionId(e.target.value)}
+                  required
+                  aria-label="Sekolah atau institusi mitra"
+                >
+                  <option value="">-- Pilih sekolah / kampus mitra --</option>
+                  {institutions.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name}
+                    </option>
+                  ))}
+                </select>
+                {institutionsError && (
+                  <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: '0.35rem' }}>
+                    Daftar institusi mitra gagal dimuat. Kamu tetap bisa melapor sebagai Umum.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Kategori */}
+          <div className="form-group" style={{ marginTop: '1.5rem' }}>
             <label className="form-label">Kategori Perundungan</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem' }}>
               {categories.map((cat) => (
