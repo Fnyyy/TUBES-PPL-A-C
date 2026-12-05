@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Announcement;
 use App\Models\Category;
 use App\Models\MoodOption; // [PBI-16 CREATE]
+use App\Models\SoalKuis;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -12,21 +14,33 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Default admin user (Guru BK)
-        User::create([
-            'name'     => 'Guru BK',
-            'email'    => 'bk@sekolah.ac.id',
-            'password' => Hash::make('password'),
-            'role'     => 'admin',
-        ]);
+        // Default staff users
+        $admin = User::firstOrCreate(
+            ['email' => 'bk@sekolah.ac.id'],
+            [
+                'name'     => 'Guru BK',
+                'password' => Hash::make('password'),
+                'role'     => 'admin',
+            ]
+        );
 
-        // Default staff user
-        User::create([
-            'name'     => 'Staf Konseling',
-            'email'    => 'staff@sekolah.ac.id',
-            'password' => Hash::make('password'),
-            'role'     => 'staff',
-        ]);
+        User::firstOrCreate(
+            ['email' => 'bk@sekolah.sch.id'],
+            [
+                'name'     => 'Guru BK',
+                'password' => Hash::make('password'),
+                'role'     => 'admin',
+            ]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'staff@sekolah.ac.id'],
+            [
+                'name'     => 'Staf Konseling',
+                'password' => Hash::make('password'),
+                'role'     => 'staff',
+            ]
+        );
 
         // Bullying categories
         $categories = [
@@ -39,7 +53,72 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($categories as $name) {
-            Category::create(['name' => $name]);
+            Category::firstOrCreate(['name' => $name]);
+        }
+
+        // Default active public & partner announcement
+        if (Announcement::count() === 0) {
+            Announcement::create([
+                'user_id'      => $admin->id,
+                'title'        => 'Kampanye Pekan Sekolah Aman & Bebas Perundungan',
+                'content'      => 'Bersama Tim BK dan mitra konseling remaja, layanan pendampingan tatap muka dan pelaporan anonim dibuka penuh sepanjang pekan ini.',
+                'category'     => 'kampanye',
+                'partner_name' => 'Tim BK & Mitra Perlindungan Anak',
+                'start_date'   => now()->subDay()->toDateString(),
+                'end_date'     => now()->addDays(14)->toDateString(),
+                'is_active'    => true,
+            ]);
+        }
+
+        // Soal kuis deteksi dini (PBI 13)
+        $soalKuis = [
+            [
+                'pertanyaan' => 'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
+                'pilihan_a'  => 'Ya, Berulang',
+                'pilihan_b'  => 'Hanya Sekali / Tidak',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 1,
+            ],
+            [
+                'pertanyaan' => 'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
+                'pilihan_a'  => 'Ya, Tetap Melanjutkan',
+                'pilihan_b'  => 'Tidak, Mereka Berhenti',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 2,
+            ],
+            [
+                'pertanyaan' => 'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
+                'pilihan_a'  => 'Ya, Ada Ketimpangan',
+                'pilihan_b'  => 'Tidak, Hubungan Setara',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 3,
+            ],
+            [
+                'pertanyaan' => 'Apakah kamu merasa takut atau cemas untuk pergi ke sekolah karena perlakuan ini?',
+                'pilihan_a'  => 'Ya, Sangat Mengganggu',
+                'pilihan_b'  => 'Tidak, Biasa Saja',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 4,
+            ],
+            [
+                'pertanyaan' => 'Apakah perlakuan tersebut membuatmu kehilangan teman atau dijauhi lingkungan?',
+                'pilihan_a'  => 'Ya, Saya Dijauhi',
+                'pilihan_b'  => 'Tidak, Saya Tetap Punya Teman',
+                'bobot_a'    => 1,
+                'bobot_b'    => 0,
+                'urutan'     => 5,
+            ],
+        ];
+
+        foreach ($soalKuis as $soal) {
+            SoalKuis::updateOrCreate(
+                ['pertanyaan' => $soal['pertanyaan']],
+                $soal + ['status' => 'aktif']
+            );
         }
 
         // [PBI-16 CREATE] Seed opsi mood default
@@ -51,7 +130,6 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($moods as $mood) {
-            MoodOption::create([...$mood, 'is_active' => true]);
-        }
-    }
+            MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
+        }    }
 }
