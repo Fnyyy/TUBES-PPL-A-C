@@ -51,7 +51,11 @@ class ReportController extends Controller
             'incident_date' => 'nullable|date|before_or_equal:today',
             'incident_location' => 'nullable|string|max:255',
             'description' => 'required|string|min:30|max:2000',
-            'photo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
+            // PBI-02: bukti berupa tangkapan layar/foto atau dokumen PDF, maks. 5MB
+            'photo' => 'nullable|file|mimes:png,jpg,jpeg,webp,pdf|max:5120',
+        ], [
+            'photo.mimes' => 'Format bukti harus JPG, PNG, WebP, atau PDF.',
+            'photo.max' => 'Ukuran file bukti maksimal 5MB.',
         ]);
 
         $source = $validated['source'] ?? 'public';
