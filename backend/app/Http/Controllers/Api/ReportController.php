@@ -115,6 +115,7 @@ class ReportController extends Controller
         // Memo internal konselor (PBI-03) tidak pernah dikirim ke pelapor.
         $report = Report::with([
             'category',
+            'institution:id,name',
             'responses' => fn ($q) => $q->where('is_internal', false)->orderBy('created_at'),
             'responses.user:id,name',
         ])
@@ -130,6 +131,11 @@ class ReportController extends Controller
         return response()->json([
             'report' => [
                 'tracking_code' => $report->tracking_code,
+                // PBI-01: pelapor dapat melihat ke mana laporannya diteruskan
+                'source' => $report->source ?? 'public',
+                'handled_by' => $report->source === 'school'
+                    ? 'Guru BK ' . ($report->institution?->name ?? 'Sekolah Mitra')
+                    : 'Konselor Publik YouthHeal',
                 'category' => $report->category->name,
                 'severity' => $report->severity,
                 'description' => $report->description,

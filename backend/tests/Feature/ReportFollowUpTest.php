@@ -105,6 +105,22 @@ class ReportFollowUpTest extends TestCase
         $this->getJson("/api/reports/{$report->id}")->assertNotFound();
     }
 
+    public function test_tracking_shows_who_handles_the_report(): void
+    {
+        $school = $this->makeInstitution('SMA-TRACK');
+        $schoolReport = $this->makeReport(['source' => 'school', 'institution_id' => $school->id]);
+        $publicReport = $this->makeReport();
+
+        $this->getJson("/api/reports/track/{$schoolReport->tracking_code}")
+            ->assertOk()
+            ->assertJsonPath('report.source', 'school')
+            ->assertJsonPath('report.handled_by', "Guru BK {$school->name}");
+
+        $this->getJson("/api/reports/track/{$publicReport->tracking_code}")
+            ->assertOk()
+            ->assertJsonPath('report.handled_by', 'Konselor Publik YouthHeal');
+    }
+
     public function test_tracking_unknown_code_returns_404(): void
     {
         $this->getJson('/api/reports/track/ZZZZZZ')->assertNotFound();
