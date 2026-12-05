@@ -1,0 +1,68 @@
+# Modul 1 — Core Incident Reporting & Case Response
+
+Penanggung jawab: **Funny Adi Setiawan** (PBI 1, 2, 3)
+
+Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul pelaporan YouthHeal.
+
+## Ringkasan PBI
+
+| PBI | Fitur | Halaman |
+|---|---|---|
+| PBI-01 | CRUD laporan perundungan anonim: tipe pelaporan (Umum / Sekolah Mitra), kategori, urgensi, kronologi min. 30 karakter, kode tiket 6 karakter, lacak tiket, dashboard dengan filter | `/report`, `/track`, `/dashboard` |
+| PBI-02 | Lampiran bukti JPG/PNG/WebP/PDF maks. 5MB, drag & drop, pratinjau, penyimpanan privat dan penampil aman untuk konselor | `/report`, `/dashboard` |
+| PBI-03 | Tindak lanjut: ubah status, tanggapan untuk pelapor, memo rujukan internal, riwayat, dan audit trail | `/dashboard`, `/dashboard/activity-logs` |
+
+## Alur
+
+1. Pelapor mengisi `/report`, memilih **Umum/Independen** atau **Afiliasi Sekolah/Kampus Mitra**.
+2. Backend membuat kode tiket unik 6 karakter. Laporan sekolah hanya diterima untuk institusi yang aktif.
+3. Konselor melihat laporan di `/dashboard` sesuai rolenya:
+   - `super_admin`: semua laporan
+   - `public_counselor`: laporan kanal publik
+   - `school_admin`: laporan sekolah miliknya saja
+4. Konselor mengubah status dan mengirim tanggapan, atau menyimpan memo internal yang tidak terlihat oleh pelapor.
+5. Pelapor memantau di `/track` dengan kode tiket: status, pihak penangan, dan tanggapan non-internal.
+
+## Endpoint API
+
+### Publik
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/categories` | Daftar kategori perundungan |
+| `GET` | `/api/institutions` | Institusi mitra aktif (`id`, `name`, `institution_type`) |
+| `POST` | `/api/reports` | Kirim laporan (multipart). Field: `source` (`public`/`school`), `institution_id`, `category_id`, `severity` (`Ringan`/`Sedang`/`Parah`), `perpetrator_name`, `incident_date`, `incident_location`, `description` (30–2000), `photo` (jpg/png/webp/pdf ≤ 5MB) |
+| `GET` | `/api/reports/track/{code}` | Lacak tiket (tidak peka huruf besar/kecil). Tanggal dalam ISO 8601. Memo internal tidak disertakan. |
+
+### Konselor (Bearer token Sanctum)
+
+| Method | Endpoint | Permission | Keterangan |
+|---|---|---|---|
+| `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity` |
+| `GET` | `/api/reports/{id}` | `reports.*.view` | Detail + seluruh riwayat tanggapan (termasuk memo internal) |
+| `GET` | `/api/reports/{id}/evidence` | `reports.*.view` | File bukti (inline, `Cache-Control: no-store`) |
+| `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | `status`: `Pending` / `Investigating` / `Ditanggapi` |
+| `POST` | `/api/reports/{id}/respond` | `reports.*.manage` | `message`, `is_internal` (opsional). Tanggapan non-internal pertama mengubah `Pending` menjadi `Investigating`. |
+
+Laporan di luar cakupan role selalu mengembalikan `404`, sehingga keberadaannya tidak bocor.
+
+## Privasi
+
+- File bukti disimpan di disk `local` (privat), bukan `public`, dan hanya bisa diambil lewat endpoint terautentikasi.
+- Log aktivitas (`report_status_updated`, `report_responded`, `report_internal_memo_added`) tidak menyimpan isi pesan tanggapan.
+
+## Pengujian
+
+```bash
+cd backend
+php vendor/bin/phpunit
+```
+
+Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database lokal tidak tersentuh.
+
+| File | Cakupan |
+|---|---|
+| `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, afiliasi sekolah, daftar institusi |
+| `tests/Feature/ReportDashboardTest.php` | Filter dashboard dan isolasi akses per role |
+| `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
+| `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |
