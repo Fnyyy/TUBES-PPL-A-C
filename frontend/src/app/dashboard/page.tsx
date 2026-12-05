@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, DashboardReport, User } from '@/lib/api';
+import { api, DashboardReport, User, Article } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -13,6 +14,7 @@ import {
   CheckIcon,
   FileTextIcon,
   MegaphoneIcon,
+  ActivityIcon,
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
 
@@ -32,6 +34,12 @@ export default function DashboardPage() {
   const [replyLoading, setReplyLoading] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
+  // Overview artikel
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [totalArticles, setTotalArticles] = useState(0);
+  const [articlesLoading, setArticlesLoading] = useState(true);
+  const [articlesError, setArticlesError] = useState(false);
+
   useEffect(() => {
     const token = localStorage.getItem('youtheal_token');
     const storedUser = localStorage.getItem('youtheal_user');
@@ -47,6 +55,7 @@ export default function DashboardPage() {
       }
     }
     loadReports();
+    loadArticles();
   }, []);
 
   const loadReports = async (query = searchQuery, status = filterStatus) => {
@@ -62,6 +71,20 @@ export default function DashboardPage() {
       setReports([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadArticles = async () => {
+    setArticlesLoading(true);
+    setArticlesError(false);
+    try {
+      const res = await api.getArticles();
+      setArticles(res.data || []);
+      setTotalArticles(res.total || 0);
+    } catch {
+      setArticlesError(true);
+    } finally {
+      setArticlesLoading(false);
     }
   };
 
@@ -145,14 +168,32 @@ export default function DashboardPage() {
             Masuk sebagai: <strong>{user?.name || user?.email || 'Staf Konseling'}</strong> ({user?.role || 'Staff'})
           </p>
         </div>
-        <button
-          onClick={handleLogout}
-          className="btn btn-secondary"
-          style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
-        >
-          <LogOutIcon size={15} />
-          Keluar
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/hasil-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <ActivityIcon size={15} />
+            Statistik Kuis
+          </Link>
+          <Link
+            href="/dashboard/soal-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <FileTextIcon size={15} />
+            Kelola Soal Kuis
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <LogOutIcon size={15} />
+            Keluar
+          </button>
+        </div>
       </div>
 
       {/* Section Navigation Tabs */}
@@ -281,6 +322,41 @@ export default function DashboardPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* Overview Artikel Edukasi */}
+      <div style={{ marginTop: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Artikel Edukasi</h2>
+            {!articlesLoading && !articlesError && (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>Total {totalArticles} artikel</p>
+            )}
+          </div>
+
+          <Link href="/dashboard/artikel" className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+            Kelola Artikel &rarr;
+          </Link>
+        </div>
+
+        {articlesLoading || articlesError || articles.length === 0 ? (
+          <div className="card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            {articlesLoading ? 'Memuat artikel...' : articlesError ? 'Gagal memuat artikel.' : 'Belum ada artikel edukasi.'}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+            {articles.map((article) => (
+              <div key={article.id} className="card" style={{ padding: '1.25rem' }}>
+                <FileTextIcon size={20} style={{ color: 'var(--primary)' }} />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0.5rem 0' }}>{article.title}</h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{article.excerpt}</p>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  {new Date(article.created_at).toLocaleDateString('id-ID')}
+                </span>
+              </div>
+            ))}
           </div>
         )}
       </div>

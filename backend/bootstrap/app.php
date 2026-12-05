@@ -13,6 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // StatefulApi disabled for stateless API token (Bearer token) authentication
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
         ]);
