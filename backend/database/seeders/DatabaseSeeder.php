@@ -133,6 +133,9 @@ class DatabaseSeeder extends Seeder
             MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
         }
 
+        // PBI-01: institusi mitra untuk pelaporan terafiliasi sekolah
+        $this->call(InstitutionSeeder::class);
+
         // PBI-07/08: role, permission, dan pemetaan akun (bk@sekolah.ac.id => Super Admin)
         $this->call(AccessControlSeeder::class);    }
 }
