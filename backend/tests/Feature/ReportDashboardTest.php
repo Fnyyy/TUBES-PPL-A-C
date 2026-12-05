@@ -61,6 +61,18 @@ class ReportDashboardTest extends TestCase
             ->assertJsonPath('data.0.id', $target->id);
     }
 
+    public function test_search_by_perpetrator_name(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        $target = $this->makeReport(['perpetrator_name' => 'Inisial R kelas 11B']);
+        $this->makeReport(['perpetrator_name' => 'Tidak diketahui']);
+
+        $this->getJson('/api/dashboard/reports?search=11B')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $target->id);
+    }
+
     public function test_filter_by_source_and_severity(): void
     {
         Sanctum::actingAs($this->makeUserWithRole('super_admin'));
