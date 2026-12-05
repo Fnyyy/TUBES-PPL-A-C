@@ -15,6 +15,25 @@ import {
 import { SpotlightCard } from '@/components/reactbits/SpotlightCard';
 import YouthHealLogo from '@/components/YouthHealLogo';
 
+// PBI-02: aturan lampiran bukti (harus sama dengan validasi backend)
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EVIDENCE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+
+function validateEvidence(candidate: File): string | null {
+  if (!ALLOWED_EVIDENCE_TYPES.includes(candidate.type)) {
+    return 'Format bukti harus JPG, PNG, WebP, atau PDF.';
+  }
+  if (candidate.size > MAX_EVIDENCE_BYTES) {
+    return 'Ukuran file bukti maksimal 5MB.';
+  }
+  return null;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function ReportPage() {
   const [categoryId, setCategoryId] = useState('1');
   const [severity, setSeverity] = useState('Sedang');
@@ -23,6 +42,21 @@ export default function ReportPage() {
   const [incidentLocation, setIncidentLocation] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  const selectEvidence = (candidate: File | undefined) => {
+    if (!candidate) return;
+    const problem = validateEvidence(candidate);
+    setFileError(problem);
+    setFile(problem ? null : candidate);
+  };
+
+  const clearEvidence = () => {
+    setFile(null);
+    setFileError(null);
+    const input = document.getElementById('report-file-input') as HTMLInputElement | null;
+    if (input) input.value = '';
+  };
 
   // PBI-01: tipe pelaporan — umum/independen atau terafiliasi sekolah mitra
   const [source, setSource] = useState<ReportSource>('public');
@@ -170,6 +204,7 @@ export default function ReportPage() {
                 setPerpetrator('');
                 setIncidentLocation('');
                 setFile(null);
+                setFileError(null);
               }}
               className="btn btn-secondary"
             >
@@ -401,21 +436,30 @@ export default function ReportPage() {
                 type="file"
                 id="report-file-input"
                 style={{ display: 'none' }}
-                accept="image/*"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setFile(e.target.files[0]);
-                  }
-                }}
+                accept={ALLOWED_EVIDENCE_TYPES.join(',')}
+                onChange={(e) => selectEvidence(e.target.files?.[0])}
               />
               <UploadIcon size={24} style={{ color: 'var(--text-muted)', marginBottom: '0.5rem' }} />
               <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                {file ? file.name : 'Pilih file tangkapan layar atau seret ke sini'}
+                {file ? `${file.name} (${formatBytes(file.size)})` : 'Pilih file tangkapan layar atau seret ke sini'}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
-                Format didukung: PNG, JPG, JPEG (Maks. 5MB)
+                Format didukung: PNG, JPG, WebP, PDF (Maks. 5MB)
               </div>
             </div>
+            {fileError && (
+              <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: '0.4rem' }}>{fileError}</p>
+            )}
+            {file && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={clearEvidence}
+                style={{ marginTop: '0.5rem', fontSize: '0.775rem', padding: '0.35rem 0.75rem' }}
+              >
+                Hapus lampiran
+              </button>
+            )}
           </div>
 
           <button
