@@ -7,7 +7,7 @@
   --bg: #f8fafc;
   --bg-card: #ffffff;
   --bg-elevated: #f1f5f9;
-
+  
   /* Brand: Deep Navy Blue & White */
   --primary: #1e3a8a;
   --primary-hover: #172554;
@@ -15,14 +15,14 @@
   --primary-border: #bfdbfe;
   --accent: #0284c7;
   --accent-subtle: #f0f9ff;
-
+  
   /* Neutral Slate */
   --text: #0f172a;
   --text-muted: #475569;
   --text-dim: #94a3b8;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
-
+  
   /* Status & Emotion Accents */
   --success: #059669;
   --success-subtle: #ecfdf5;
@@ -30,7 +30,7 @@
   --warning-subtle: #fffbeb;
   --danger: #e11d48;
   --danger-subtle: #fff1f2;
-
+  
   --radius-sm: 12px;
   --radius: 24px;
   --radius-lg: 32px;
@@ -563,6 +563,12 @@ a {
   display: inline-block;
 }
 
+.text-mask-reveal.text-mask-shimmer {
+  animation:
+    textMaskUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    textMaskShimmer 5s ease-in-out infinite;
+}
+
 @keyframes textMaskShimmer {
   0%, 100% {
     background-position: 0% 50%;
@@ -716,7 +722,7 @@ a {
   inset: 0;
   pointer-events: none;
   z-index: 1;
-  background:
+  background: 
     radial-gradient(ellipse at 50% 60%, rgba(11, 17, 32, 0.1) 20%, rgba(11, 17, 32, 0.6) 75%, rgba(11, 17, 32, 0.95) 100%),
     linear-gradient(180deg, rgba(11, 17, 32, 0.4) 0%, rgba(11, 17, 32, 0) 30%, rgba(11, 17, 32, 0.7) 85%, #0b1120 100%);
 }
@@ -903,3 +909,6 @@ a {
   0% { transform: translateY(0); opacity: 0.5; }
   100% { transform: translateY(-25px); opacity: 0.95; }
 }
+
+
+

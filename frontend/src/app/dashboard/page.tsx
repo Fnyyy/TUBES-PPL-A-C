@@ -1,662 +1,704 @@
-
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, type CounselorAccount } from '@/lib/api';
+import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
+import { useDebounce } from '@/lib/debounce';
+import {
+  ShieldCheckIcon,
+  SearchIcon,
+  LogOutIcon,
+  MessageSquareIcon,
+  AlertTriangleIcon,
+  CheckIcon,
+  FileTextIcon,
+  MegaphoneIcon,
+  ActivityIcon,
+} from '@/components/Icons';
+import AnnouncementManager from '@/components/AnnouncementManager';
 
-type AccountForm = {
-  name: string;
-  email: string;
-  password: string;
-  account_type: 'counselor' | 'partner_staff';
-  institution: string;
-  license_number: string;
-  availability: string;
-};
-
-const emptyForm: AccountForm = {
-  name: '',
-  email: '',
-  password: '',
-  account_type: 'counselor',
-  institution: '',
-  license_number: '',
-  availability: '',
-};
-
-export default function AccountsPage() {
+export default function DashboardPage() {
   const router = useRouter();
-
-  const [accounts, setAccounts] = useState<CounselorAccount[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
+  const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<AccountForm>(emptyForm);
+  // [PBI-16 READ] State Statistik Agregat Mood Siswa
+  const [moodStats, setMoodStats] = useState<MoodStatsResponse | null>(null);
+  const [moodLoading, setMoodLoading] = useState(false);
+  const [moodDaysRange, setMoodDaysRange] = useState<number>(7);
+  // [PBI-16 UPDATE] state rentang tanggal kustom
+  const [moodStart, setMoodStart] = useState('');
+  const [moodEnd, setMoodEnd] = useState('');
+  const [moodRangeError, setMoodRangeError] = useState<string | null>(null);
 
-  async function loadAccounts() {
-    setLoading(true);
-    setError('');
+  // Selected report for modal / response
+  const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(null);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [replyLoading, setReplyLoading] = useState(false);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-    try {
-      const result = await api.getCounselors();
-      setAccounts(result.data);
-    } catch (err) {
-      const message = err as { data?: { message?: string } };
-      setError(message.data?.message || 'Gagal mengambil data akun.');
-    } finally {
-      setLoading(false);
-    }
-  }
+  // Overview artikel
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [totalArticles, setTotalArticles] = useState(0);
+  const [articlesLoading, setArticlesLoading] = useState(true);
+  const [articlesError, setArticlesError] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('youtheal_token');
-
+    const storedUser = localStorage.getItem('youtheal_user');
     if (!token) {
       router.push('/login');
       return;
     }
-
-    loadAccounts();
-  }, [router]);
-
-  function openCreateForm() {
-    setEditingId(null);
-    setForm(emptyForm);
-    setError('');
-    setSuccess('');
-    setShowForm(true);
-  }
-
-  function openEditForm(account: CounselorAccount) {
-    setEditingId(account.id);
-    setForm({
-      name: account.user.name,
-      email: account.user.email,
-      password: '',
-      account_type: account.account_type,
-      institution: account.institution,
-      license_number: account.license_number || '',
-      availability: (account.availability || []).join('\n'),
-    });
-    setError('');
-    setSuccess('');
-    setShowForm(true);
-  }
-
-  function closeForm() {
-    setShowForm(false);
-    setEditingId(null);
-    setForm(emptyForm);
-  }
-
-  function updateField(field: keyof AccountForm, value: string) {
-    setForm((previous) => ({ ...previous, [field]: value }));
-  }
-
-  function getAvailability(): string[] {
-    return form.availability
-      .split('\n')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError('');
-    setSuccess('');
-
-    const availability = getAvailability();
-
-    try {
-      if (editingId !== null) {
-        const payload: {
-          name: string;
-          email: string;
-          account_type: 'counselor' | 'partner_staff';
-          institution: string;
-          license_number: string;
-          availability: string[];
-          password?: string;
-        } = {
-          name: form.name,
-          email: form.email,
-          account_type: form.account_type,
-          institution: form.institution,
-          license_number: form.license_number,
-          availability,
-        };
-
-        if (form.password.trim()) {
-          payload.password = form.password;
-        }
-
-        await api.updateCounselor(editingId, payload);
-        setSuccess('Data akun berhasil diperbarui.');
-      } else {
-        await api.createCounselor({
-          name: form.name,
-          email: form.email,
-          password: form.password,
-          account_type: form.account_type,
-          institution: form.institution,
-          license_number: form.license_number,
-          availability,
-        });
-        setSuccess('Akun baru berhasil ditambahkan.');
+    if (storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch {
+        // ignore parse error
       }
-
-      closeForm();
-      await loadAccounts();
-      setSuccess(
-        editingId !== null
-          ? 'Data akun berhasil diperbarui.'
-          : 'Akun baru berhasil ditambahkan.'
-      );
-    } catch (err) {
-      const message = err as { data?: { message?: string; errors?: Record<string, string[]> } };
-      const validationMessage = message.data?.errors
-        ? Object.values(message.data.errors).flat().join(' ')
-        : '';
-
-      setError(
-        validationMessage ||
-        message.data?.message ||
-        'Terjadi kesalahan saat menyimpan akun.'
-      );
-    } finally {
-      setSaving(false);
     }
-  }
+    loadReports();
+    loadArticles();
+    loadMoodStats(7);
+  }, []);
 
-  async function handleDeactivate(account: CounselorAccount) {
-    const confirmed = window.confirm(
-      `Nonaktifkan akun ${account.user.name}? Akun tidak akan dihapus permanen.`
-    );
+  // [PBI-16 READ + UPDATE] Statistik mood; days: 7/30/0(semua) atau -1 (rentang tanggal kustom)
+  const fmtDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    if (!confirmed) return;
-
-    setError('');
-    setSuccess('');
-
+  const loadMoodStats = async (days: number = moodDaysRange, customStart = moodStart, customEnd = moodEnd) => {
+    setMoodLoading(true);
+    setMoodRangeError(null);
     try {
-      await api.deactivateCounselor(account.id);
-      setSuccess(`Akun ${account.user.name} berhasil dinonaktifkan.`);
-      await loadAccounts();
-    } catch (err) {
-      const message = err as { data?: { message?: string } };
-      setError(message.data?.message || 'Gagal menonaktifkan akun.');
+      const params: { start_date?: string; end_date?: string } = {};
+      if (days === -1) {
+        // [PBI-16 UPDATE] rentang waktu kustom
+        if (!customStart || !customEnd) {
+          setMoodRangeError('Isi tanggal mulai dan tanggal akhir.');
+          setMoodLoading(false);
+          return;
+        }
+        if (customEnd < customStart) {
+          setMoodRangeError('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+          setMoodLoading(false);
+          return;
+        }
+        params.start_date = customStart;
+        params.end_date = customEnd;
+      } else if (days > 0) {
+        const start = new Date();
+        start.setDate(start.getDate() - days);
+        params.start_date = fmtDate(start);
+        params.end_date = fmtDate(new Date());
+      }
+      const data = await api.getMoodStats(params);
+      setMoodStats(data);
+    } catch {
+      setMoodStats(null);
+    } finally {
+      setMoodLoading(false);
     }
-  }
+  };
 
-  const filteredAccounts = accounts.filter((account) => {
-    const searchText = [
-      account.user.name,
-      account.user.email,
-      account.institution,
-      account.license_number || '',
-    ].join(' ').toLowerCase();
+  const loadReports = async (query = searchQuery, status = filterStatus) => {
+    setLoading(true);
+    try {
+      const params: { status?: string; search?: string } = {};
+      if (status !== 'all') params.status = status;
+      if (query.trim()) params.search = query.trim();
+      const res = await api.getDashboardReports(params);
+      setReports(res.data || []);
+    } catch {
+      // If error (or backend not yet seeded/migrated), empty list
+      setReports([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const matchesKeyword = searchText.includes(keyword.toLowerCase());
-    const matchesFilter =
-      filter === 'all' ||
-      (filter === 'active' && account.is_active) ||
-      (filter === 'inactive' && !account.is_active);
+  const loadArticles = async () => {
+    setArticlesLoading(true);
+    setArticlesError(false);
+    try {
+      const res = await api.getArticles();
+      setArticles(res.data || []);
+      setTotalArticles(res.total || 0);
+    } catch {
+      setArticlesError(true);
+    } finally {
+      setArticlesLoading(false);
+    }
+  };
 
-    return matchesKeyword && matchesFilter;
-  });
+  // Debounced search (400ms)
+  const debouncedSearch = useDebounce((q: string) => {
+    loadReports(q, filterStatus);
+  }, 400);
 
-  const activeCount = accounts.filter((account) => account.is_active).length;
-  const inactiveCount = accounts.length - activeCount;
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+    debouncedSearch(e.target.value);
+  };
 
-  const styles = {
-    page: {
-      minHeight: '100vh',
-      background: '#f8fafc',
-      padding: '32px',
-      color: '#172033',
-    } as const,
-    card: {
-      background: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '14px',
-      padding: '20px',
-    } as const,
-    button: {
-      border: 'none',
-      borderRadius: '8px',
-      padding: '10px 15px',
-      cursor: 'pointer',
-      fontWeight: 600,
-      fontSize: '14px',
-    } as const,
-    input: {
-      width: '100%',
-      padding: '11px 12px',
-      border: '1px solid #cbd5e1',
-      borderRadius: '8px',
-      marginTop: '6px',
-      fontSize: '14px',
-      boxSizing: 'border-box' as const,
-      background: '#ffffff',
-      color: '#172033',
-    },
-    label: {
-      display: 'block',
-      fontSize: '14px',
-      fontWeight: 600,
-      marginTop: '15px',
-      color: '#334155',
-    } as const,
+  const handleStatusFilter = (status: string) => {
+    setFilterStatus(status);
+    loadReports(searchQuery, status);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    localStorage.removeItem('youtheal_token');
+    localStorage.removeItem('youtheal_user');
+    router.push('/login');
+  };
+
+  const handleUpdateStatus = async (newStatus: string) => {
+    if (!selectedReport) return;
+    setUpdatingStatus(true);
+    try {
+      await api.updateReportStatus(selectedReport.id, newStatus);
+      setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
+      setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
+      loadReports();
+    } catch {
+      alert('Gagal memperbarui status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleSendResponse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReport || !replyMessage.trim()) return;
+    setReplyLoading(true);
+    try {
+      await api.respondToReport(selectedReport.id, replyMessage.trim());
+      setActionSuccess('Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.');
+      setReplyMessage('');
+      loadReports();
+    } catch {
+      alert('Gagal mengirim tanggapan');
+    } finally {
+      setReplyLoading(false);
+    }
+  };
+
+  const getStatusBadge = (status: DashboardReport['status']) => {
+    switch (status) {
+      case 'Pending':
+        return <span className="badge badge-pending">Pending</span>;
+      case 'Investigating':
+        return <span className="badge badge-investigating">Investigating</span>;
+      case 'Ditanggapi':
+        return <span className="badge badge-ditanggapi">Ditanggapi</span>;
+      default:
+        return <span className="badge badge-neutral">{status}</span>;
+    }
   };
 
   return (
-    <main style={styles.page}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        <button
-          onClick={() => router.push('/dashboard')}
-          style={{
-            ...styles.button,
-            background: '#e2e8f0',
-            color: '#334155',
-            marginBottom: '20px',
-          }}
-        >
-          ← Kembali ke Dashboard
-        </button>
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '16px',
-            marginBottom: '24px',
-          }}
-        >
-          <div>
-            <p style={{ color: '#64748b', margin: '0 0 6px', fontSize: '14px' }}>
-              YouthHeal / Manajemen
-            </p>
-            <h1 style={{ fontSize: '28px', margin: 0, fontWeight: 750 }}>
-              Manajemen Akun
-            </h1>
-            <p style={{ color: '#64748b', marginTop: '8px' }}>
-              Kelola akun konselor dan staf mitra YouthHeal.
-            </p>
-          </div>
-
-          <button
-            onClick={openCreateForm}
-            style={{
-              ...styles.button,
-              background: '#2563eb',
-              color: '#ffffff',
-            }}
+    <div className="container" style={{ padding: '7rem 1.5rem 5rem' }}>
+      {/* Top Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
+        <div>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>Portal Konselor BK</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
+            Masuk sebagai: <strong>{user?.name || user?.email || 'Staf Konseling'}</strong> ({user?.role || 'Staff'})
+          </p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/hasil-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
           >
-            + Tambah Akun
+            <ActivityIcon size={15} />
+            Statistik Kuis
+          </Link>
+          <Link
+            href="/dashboard/soal-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <FileTextIcon size={15} />
+            Kelola Soal Kuis
+          </Link>
+          {/* [PBI-16 CREATE] Akses ke form tambah opsi mood bagi admin/staff */}
+          <Link
+            href="/dashboard/mood"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <span>😊</span> Kelola Opsi Mood
+          </Link>
+          {/* PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas */}
+          <Link
+            href="/dashboard/accounts"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Manajemen Akun
+          </Link>
+          <Link
+            href="/dashboard/roles"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Role &amp; Hak Akses
+          </Link>
+          <Link
+            href="/dashboard/activity-logs"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Riwayat Aktivitas
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <LogOutIcon size={15} />
+            Keluar
           </button>
         </div>
+      </div>
 
-        {error && (
-          <div style={{
-            background: '#fef2f2',
-            color: '#b91c1c',
-            padding: '13px 16px',
-            borderRadius: '8px',
-            marginBottom: '16px',
-          }}>
-            {error}
-          </div>
+      {/* Section Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.75rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`btn ${activeTab === 'reports' ? 'btn-primary' : 'btn-secondary'}`}
+          style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+        >
+          <FileTextIcon size={16} />
+          Laporan Siswa
+        </button>
+        {user?.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('announcements')}
+            className={`btn ${activeTab === 'announcements' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+          >
+            <MegaphoneIcon size={16} />
+            Pengumuman &amp; Mitra
+          </button>
         )}
+      </div>
 
-        {success && (
-          <div style={{
-            background: '#f0fdf4',
-            color: '#15803d',
-            padding: '13px 16px',
-            borderRadius: '8px',
-            marginBottom: '16px',
-          }}>
-            {success}
+      {activeTab === 'announcements' && user?.role === 'admin' ? (
+        <AnnouncementManager />
+      ) : (
+        <>
+      {/* [PBI-16 READ] Widget Statistik Agregat Kondisi Emosional Siswa (Mood Tracker) */}
+      <div style={{ padding: '1.5rem', marginBottom: '2.5rem', background: '#ffffff', borderRadius: 'var(--radius)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: 42, height: 42, borderRadius: '12px', background: 'var(--primary-subtle)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIcon size={22} />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text)' }}>
+                Pemantauan Kondisi Emosional Siswa (Mood Tracker)
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Statistik agregat akumulasi klik mood anonim siswa dari beranda
+              </p>
+            </div>
           </div>
-        )}
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '16px',
-          marginBottom: '24px',
-        }}>
-          <div style={styles.card}>
-            <p style={{ color: '#64748b', margin: 0 }}>Total Akun</p>
-            <h2 style={{ fontSize: '30px', margin: '8px 0 0' }}>{accounts.length}</h2>
-          </div>
-          <div style={styles.card}>
-            <p style={{ color: '#64748b', margin: 0 }}>Akun Aktif</p>
-            <h2 style={{ fontSize: '30px', color: '#16a34a', margin: '8px 0 0' }}>
-              {activeCount}
-            </h2>
-          </div>
-          <div style={styles.card}>
-            <p style={{ color: '#64748b', margin: 0 }}>Akun Nonaktif</p>
-            <h2 style={{ fontSize: '30px', color: '#dc2626', margin: '8px 0 0' }}>
-              {inactiveCount}
-            </h2>
+          {/* Filter Rentang Waktu (PBI-16 Update/Filter) */}
+          <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', background: 'var(--bg-elevated)', padding: '0.25rem 0.4rem', borderRadius: '10px' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-dim)', margin: '0 0.35rem' }}>Rentang:</span>
+            {[
+              { label: '7 Hari', value: 7 },
+              { label: '30 Hari', value: 30 },
+              { label: 'Semua', value: 0 },
+            ].map((rng) => (
+              <button
+                key={rng.value}
+                type="button"
+                onClick={() => {
+                  setMoodDaysRange(rng.value);
+                  loadMoodStats(rng.value);
+                }}
+                className={`btn ${moodDaysRange === rng.value ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ fontSize: '0.75rem', padding: '0.3rem 0.65rem', borderRadius: '8px', border: 'none' }}
+              >
+                {rng.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <section style={styles.card}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '12px',
-            marginBottom: '20px',
-          }}>
-            <div>
-              <h2 style={{ fontSize: '19px', margin: 0 }}>Daftar Akun</h2>
-              <p style={{ color: '#64748b', fontSize: '13px', marginBottom: 0 }}>
-                Data akun yang tersimpan di sistem.
-              </p>
-            </div>
+        {/* [PBI-16 UPDATE] Rentang tanggal kustom untuk grafik */}
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem', fontSize: '0.8rem' }}>
+          <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Kustom:</span>
+          <input type="date" className="form-input" value={moodStart} max={moodEnd || undefined} onChange={(e) => setMoodStart(e.target.value)} style={{ width: 'auto', fontSize: '0.8rem', padding: '0.3rem 0.5rem' }} />
+          <span>s/d</span>
+          <input type="date" className="form-input" value={moodEnd} min={moodStart || undefined} onChange={(e) => setMoodEnd(e.target.value)} style={{ width: 'auto', fontSize: '0.8rem', padding: '0.3rem 0.5rem' }} />
+          <button
+            type="button"
+            className={`btn ${moodDaysRange === -1 ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => {
+              setMoodDaysRange(-1);
+              loadMoodStats(-1, moodStart, moodEnd);
+            }}
+            style={{ fontSize: '0.75rem', padding: '0.3rem 0.75rem' }}
+          >
+            Terapkan
+          </button>
+          {moodRangeError && <span style={{ color: 'var(--danger)', fontWeight: 600 }}>{moodRangeError}</span>}
+        </div>
 
-            <button
-              onClick={loadAccounts}
-              style={{
-                ...styles.button,
-                background: '#eff6ff',
-                color: '#1d4ed8',
-              }}
-            >
-              ↻ Refresh
-            </button>
+        {moodLoading ? (
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            Memuat statistik grafik mood...
           </div>
-
-          <div style={{
-            display: 'flex',
-            gap: '12px',
-            flexWrap: 'wrap',
-            marginBottom: '18px',
-          }}>
-            <input
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="Cari nama, email, institusi..."
-              style={{ ...styles.input, flex: '1 1 250px', marginTop: 0 }}
-            />
-
-            <select
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              style={{ ...styles.input, width: 'auto', minWidth: '160px', marginTop: 0 }}
-            >
-              <option value="all">Semua Status</option>
-              <option value="active">Aktif</option>
-              <option value="inactive">Nonaktif</option>
-            </select>
+        ) : !moodStats || moodStats.total === 0 ? (
+          <div style={{ textAlign: 'center', padding: '2rem 1rem', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-sm)' }}>
+            <div style={{ fontSize: '1.75rem', marginBottom: '0.5rem' }}>📊</div>
+            <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>
+              Belum ada data refleksi mood siswa pada rentang waktu ini
+            </p>
+            <p style={{ margin: '0.35rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Klik tombol mood di beranda (misal: Sedih, Cemas, atau Baik) untuk mencatat data awal.
+            </p>
           </div>
-
-          {loading ? (
-            <p style={{ color: '#64748b' }}>Memuat data akun...</p>
-          ) : filteredAccounts.length === 0 ? (
-            <div style={{
-              padding: '35px 15px',
-              textAlign: 'center',
-              color: '#64748b',
-            }}>
-              Belum ada akun yang sesuai dengan pencarian.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                fontSize: '14px',
-                minWidth: '750px',
-              }}>
-                <thead>
-                  <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
-                    {['Nama Akun', 'Jenis Akun', 'Institusi', 'Nomor Lisensi/NIP', 'Status', 'Aksi'].map((heading) => (
-                      <th key={heading} style={{
-                        padding: '13px 12px',
-                        borderBottom: '1px solid #e2e8f0',
-                        color: '#475569',
-                      }}>
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAccounts.map((account) => (
-                    <tr key={account.id}>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        <strong>{account.user.name}</strong>
-                        <div style={{ color: '#64748b', fontSize: '12px', marginTop: '4px' }}>
-                          {account.user.email}
-                        </div>
-                      </td>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        {account.account_type === 'counselor' ? 'Konselor' : 'Staf Mitra'}
-                      </td>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        {account.institution}
-                      </td>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        {account.license_number || '-'}
-                      </td>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        <span style={{
-                          background: account.is_active ? '#dcfce7' : '#fee2e2',
-                          color: account.is_active ? '#166534' : '#991b1b',
-                          padding: '5px 9px',
-                          borderRadius: '20px',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                        }}>
-                          {account.is_active ? 'Aktif' : 'Nonaktif'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '14px 12px', borderBottom: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', gap: '7px' }}>
-                          <button
-                            onClick={() => openEditForm(account)}
-                            style={{
-                              ...styles.button,
-                              background: '#eff6ff',
-                              color: '#1d4ed8',
-                              padding: '7px 10px',
-                            }}
-                          >
-                            Edit
-                          </button>
-                          {account.is_active && (
-                            <button
-                              onClick={() => handleDeactivate(account)}
-                              style={{
-                                ...styles.button,
-                                background: '#fef2f2',
-                                color: '#b91c1c',
-                                padding: '7px 10px',
-                              }}
-                            >
-                              Nonaktifkan
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {showForm && (
-          <div style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 50,
-            background: 'rgba(15, 23, 42, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            overflowY: 'auto',
-          }}>
-            <div style={{
-              background: '#ffffff',
-              color: '#172033',
-              borderRadius: '14px',
-              padding: '25px',
-              width: '100%',
-              maxWidth: '580px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-            }}>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}>
-                <h2 style={{ margin: 0, fontSize: '21px' }}>
-                  {editingId !== null ? 'Edit Akun' : 'Tambah Akun Baru'}
-                </h2>
-                <button
-                  onClick={closeForm}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    fontSize: '24px',
-                    cursor: 'pointer',
-                    color: '#64748b',
-                  }}
-                >
-                  ×
-                </button>
+        ) : (
+          <div>
+            {/* KPI Summary Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div style={{ background: 'var(--primary-subtle)', border: '1px solid var(--primary-border)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-sm)' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  Total Refleksi Siswa
+                </div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--primary)', marginTop: '0.2rem' }}>
+                  {moodStats.total} <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>klik tercatat</span>
+                </div>
               </div>
 
-              <form onSubmit={handleSubmit}>
-                <label style={styles.label}>Nama Lengkap</label>
-                <input
-                  required
-                  value={form.name}
-                  onChange={(event) => updateField('name', event.target.value)}
-                  style={styles.input}
-                  placeholder="Masukkan nama lengkap"
-                />
-
-                <label style={styles.label}>Email</label>
-                <input
-                  required
-                  type="email"
-                  value={form.email}
-                  onChange={(event) => updateField('email', event.target.value)}
-                  style={styles.input}
-                  placeholder="nama@email.com"
-                />
-
-                <label style={styles.label}>
-                  Password {editingId !== null ? '(Kosongkan jika tidak diubah)' : ''}
-                </label>
-                <input
-                  required={editingId === null}
-                  minLength={8}
-                  type="password"
-                  value={form.password}
-                  onChange={(event) => updateField('password', event.target.value)}
-                  style={styles.input}
-                  placeholder={editingId !== null ? 'Opsional, minimal 8 karakter' : 'Minimal 8 karakter'}
-                />
-
-                <label style={styles.label}>Jenis Akun</label>
-                <select
-                  value={form.account_type}
-                  onChange={(event) => updateField('account_type', event.target.value)}
-                  style={styles.input}
-                >
-                  <option value="counselor">Konselor</option>
-                  <option value="partner_staff">Staf Mitra</option>
-                </select>
-
-                <label style={styles.label}>Institusi</label>
-                <input
-                  required
-                  value={form.institution}
-                  onChange={(event) => updateField('institution', event.target.value)}
-                  style={styles.input}
-                  placeholder="Nama sekolah atau institusi"
-                />
-
-                <label style={styles.label}>Nomor Lisensi / NIP</label>
-                <input
-                  value={form.license_number}
-                  onChange={(event) => updateField('license_number', event.target.value)}
-                  style={styles.input}
-                  placeholder="Masukkan nomor lisensi atau NIP"
-                />
-
-                <label style={styles.label}>Jadwal Ketersediaan</label>
-                <textarea
-                  rows={4}
-                  value={form.availability}
-                  onChange={(event) => updateField('availability', event.target.value)}
-                  style={{ ...styles.input, resize: 'vertical' }}
-                  placeholder={'Satu jadwal per baris, contoh:\nSenin 09:00-12:00\nRabu 13:00-15:00'}
-                />
-                <p style={{ color: '#64748b', fontSize: '12px', marginTop: '5px' }}>
-                  Masukkan satu jadwal pada setiap baris.
-                </p>
-
-                {error && (
-                  <p style={{ color: '#b91c1c', fontSize: '13px' }}>{error}</p>
-                )}
-
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  gap: '10px',
-                  marginTop: '22px',
-                }}>
-                  <button
-                    type="button"
-                    onClick={closeForm}
-                    style={{
-                      ...styles.button,
-                      background: '#e2e8f0',
-                      color: '#334155',
-                    }}
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    style={{
-                      ...styles.button,
-                      background: saving ? '#94a3b8' : '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {saving ? 'Menyimpan...' : 'Simpan Akun'}
-                  </button>
+              {moodStats.summary.length > 0 && (
+                <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Emosi Paling Sering Dirasakan
+                  </div>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text)', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>{moodStats.summary[0].emoji}</span>
+                    <span>{moodStats.summary[0].label}</span>
+                    <span style={{ fontSize: '0.825rem', color: 'var(--text-dim)', fontWeight: 600 }}>
+                      ({Math.round((moodStats.summary[0].total / moodStats.total) * 100)}%)
+                    </span>
+                  </div>
                 </div>
-              </form>
+              )}
+            </div>
+
+            {/* Agregat Bar Charts */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                Grafik Distribusi Agregat:
+              </div>
+
+              {moodStats.summary.map((item) => {
+                const percentage = Math.round((item.total / (moodStats.total || 1)) * 100);
+                return (
+                  <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.875rem', fontWeight: 700 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <span style={{ fontSize: '1.1rem' }}>{item.emoji}</span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.825rem', fontFamily: 'monospace' }}>
+                        <strong style={{ color: 'var(--text)' }}>{item.total}</strong> ({percentage}%)
+                      </span>
+                    </div>
+
+                    <div style={{ width: '100%', height: '14px', background: 'var(--bg-elevated)', borderRadius: '9999px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${percentage}%`,
+                          height: '100%',
+                          background: item.color || 'var(--primary)',
+                          borderRadius: '9999px',
+                          transition: 'width 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
-    </main>
+
+      {/* Filter and Debounced Search Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {[
+            { id: 'all', label: 'Semua Laporan' },
+            { id: 'Pending', label: 'Pending' },
+            { id: 'Investigating', label: 'Investigating' },
+            { id: 'Ditanggapi', label: 'Ditanggapi' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => handleStatusFilter(item.id)}
+              className={`btn ${filterStatus === item.id ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ minWidth: '260px' }}>
+          <div style={{ position: 'relative' }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Cari kode tiket, pelaku..."
+              value={searchQuery}
+              onChange={handleSearchChange}
+              style={{ paddingLeft: '2.25rem', fontSize: '0.85rem' }}
+            />
+            <SearchIcon
+              size={15}
+              style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Reports Table / List */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        {loading ? (
+          <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            Memuat daftar laporan...
+          </div>
+        ) : reports.length === 0 ? (
+          <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <FileTextIcon size={32} style={{ color: 'var(--text-dim)', marginBottom: '0.75rem' }} />
+            <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text)' }}>Tidak ada laporan</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
+              Belum ada data laporan yang sesuai dengan kriteria filter saat ini.
+            </div>
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border)' }}>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kode Tiket</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kategori</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Urgensi</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Tanggal</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reports.map((r) => {
+                  const catName = typeof r.category === 'object' ? r.category.name : r.category;
+                  return (
+                    <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
+                        {r.tracking_code}
+                      </td>
+                      <td style={{ padding: '1rem 1.25rem' }}>{catName}</td>
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        <span className="badge badge-neutral">{r.severity || 'Normal'}</span>
+                      </td>
+                      <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(r.status)}</td>
+                      <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                        {new Date(r.created_at).toLocaleDateString('id-ID')}
+                      </td>
+                      <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
+                        <button
+                          onClick={() => {
+                            setSelectedReport(r);
+                            setActionSuccess(null);
+                          }}
+                          className="btn btn-secondary"
+                          style={{ padding: '0.35rem 0.75rem', fontSize: '0.775rem' }}
+                        >
+                          Kelola &rarr;
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Overview Artikel Edukasi */}
+      <div style={{ marginTop: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Artikel Edukasi</h2>
+            {!articlesLoading && !articlesError && (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>Total {totalArticles} artikel</p>
+            )}
+          </div>
+
+          <Link href="/dashboard/artikel" className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+            Kelola Artikel &rarr;
+          </Link>
+        </div>
+
+        {articlesLoading || articlesError || articles.length === 0 ? (
+          <div className="card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            {articlesLoading ? 'Memuat artikel...' : articlesError ? 'Gagal memuat artikel.' : 'Belum ada artikel edukasi.'}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+            {articles.map((article) => (
+              <div key={article.id} className="card" style={{ padding: '1.25rem' }}>
+                <FileTextIcon size={20} style={{ color: 'var(--primary)' }} />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0.5rem 0' }}>{article.title}</h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{article.excerpt}</p>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  {new Date(article.created_at).toLocaleDateString('id-ID')}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Detail & Response Modal */}
+      {selectedReport && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.4)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1.5rem',
+          }}
+          onClick={() => setSelectedReport(null)}
+        >
+          <div
+            className="card"
+            style={{ maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '2rem' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontWeight: 600 }}>RINCIAN LAPORAN</span>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, fontFamily: 'monospace', color: 'var(--primary)' }}>
+                  {selectedReport.tracking_code}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedReport(null)}
+                className="btn btn-secondary"
+                style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+              >
+                ✕ Tutup
+              </button>
+            </div>
+
+            {actionSuccess && (
+              <div style={{ background: 'var(--success-subtle)', border: '1px solid #bbf7d0', color: 'var(--success)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
+                {actionSuccess}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.85rem', marginBottom: '1.25rem', background: 'var(--bg-elevated)', padding: '1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Kategori:</span>{' '}
+                <strong>{typeof selectedReport.category === 'object' ? selectedReport.category.name : selectedReport.category}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Status Saat Ini:</span>{' '}
+                {getStatusBadge(selectedReport.status)}
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Pelaku Terduga:</span>{' '}
+                <strong>{selectedReport.perpetrator_name || '-'}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Lokasi:</span>{' '}
+                <strong>{selectedReport.incident_location || '-'}</strong>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '1.5rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                Kronologi Laporan:
+              </div>
+              <div style={{ padding: '1rem', background: '#ffffff', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem', lineHeight: 1.7 }}>
+                {selectedReport.description}
+              </div>
+            </div>
+
+            {/* Change Status Action */}
+            <div style={{ marginBottom: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
+              <label className="form-label">Ubah Status Tindak Lanjut</label>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                {['Pending', 'Investigating', 'Ditanggapi'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    disabled={updatingStatus || selectedReport.status === st}
+                    onClick={() => handleUpdateStatus(st)}
+                    className={`btn ${selectedReport.status === st ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                  >
+                    Set {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Counselor Response Form */}
+            <form onSubmit={handleSendResponse} style={{ borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
+              <label className="form-label">Tulis Catatan / Tindak Lanjut untuk Pelapor</label>
+              <textarea
+                className="form-textarea"
+                rows={3}
+                placeholder="Tuliskan rekomendasi atau langkah perlindungan yang diambil oleh tim BK..."
+                value={replyMessage}
+                onChange={(e) => setReplyMessage(e.target.value)}
+                required
+                style={{ fontSize: '0.85rem', marginBottom: '0.75rem' }}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={replyLoading || !replyMessage.trim()}
+                style={{ fontSize: '0.825rem' }}
+              >
+                {replyLoading ? 'Mengirim...' : 'Kirim Catatan Konselor'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+        </>
+      )}
+    </div>
   );
 }

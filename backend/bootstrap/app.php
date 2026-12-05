@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,8 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Middleware untuk pengecekan hak akses berdasarkan permission.
+        // StatefulApi disabled for stateless API token (Bearer token) authentication
+        $middleware->validateCsrfTokens(except: [
+            'api/*',
+        ]);
         $middleware->alias([
+            'admin' => EnsureUserIsAdmin::class,
+            // Middleware untuk pengecekan hak akses berdasarkan permission.
             'permission' => EnsurePermission::class,
         ]);
     })

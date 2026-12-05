@@ -23,6 +23,39 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
+import AnnouncementBanner from '@/components/AnnouncementBanner';
+import ArticleSection from '@/components/ArticleSection';
+import { api } from '@/lib/api';
+import type { SoalKuis, MoodOption } from '@/lib/api';
+
+type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
+  id_soal?: number;
+};
+
+// Fallback agar widget tetap berfungsi saat API belum dapat diakses.
+const FALLBACK_QUIZ: QuizItem[] = [
+  {
+    pertanyaan: 'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
+    pilihan_a: 'Ya, Berulang',
+    pilihan_b: 'Hanya Sekali / Tidak',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+  {
+    pertanyaan: 'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
+    pilihan_a: 'Ya, Tetap Melanjutkan',
+    pilihan_b: 'Tidak, Mereka Berhenti',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+  {
+    pertanyaan: 'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
+    pilihan_a: 'Ya, Ada Ketimpangan',
+    pilihan_b: 'Tidak, Hubungan Setara',
+    bobot_a: 1,
+    bobot_b: 0,
+  },
+];
 
 export default function HomePage() {
   // Typewriter effect
@@ -55,28 +88,109 @@ export default function HomePage() {
     return () => clearTimeout(timeout);
   }, [charIndex, isDeleting, wordIndex]);
 
-  // Mood selector
-  const [selectedMood, setSelectedMood] = useState<string | null>(null);
-  const moodResponses: Record<string, string> = {
+  // [PBI-16 CREATE] Mood selector — dinamis dari DB
+  const [moodOptions, setMoodOptions] = useState<MoodOption[]>([]);
+  const [selectedMoodId, setSelectedMoodId] = useState<number | null>(null);
+  const [moodLogSent, setMoodLogSent] = useState(false);
+
+  // Pesan penguatan per label mood (fallback jika label cocok)
+  const moodMessages: Record<string, string> = {
     sedih: 'Perasaanmu valid. Kamu tidak harus memikul beban ini sendirian. Kami siap mendengarmu.',
     cemas: 'Tarik napas perlahan. Kamu berada di ruang yang aman dan rahasiamu terjaga sepenuhnya.',
     marah: 'Kemarahanmu adalah tanda batas dirimu terganggu. Salurkan melalui laporan resmi agar dapat ditindak.',
     baik: 'Senang mendengarnya. Terus saling jaga dan jadilah teman yang peduli bagi sesama di sekolah.',
   };
 
-  // Bullying screener quiz
+  // [PBI-16 CREATE] Fetch opsi mood aktif dari API saat halaman dimuat
+  useEffect(() => {
+    api.getMoodOptions().then(setMoodOptions).catch(() => {
+      // Fallback hardcoded jika API belum aktif
+      setMoodOptions([
+        { id: 1, label: 'Sedih', emoji: '😢', color: '#3b82f6' },
+        { id: 2, label: 'Cemas', emoji: '😰', color: '#f59e0b' },
+        { id: 3, label: 'Marah', emoji: '😡', color: '#ef4444' },
+        { id: 4, label: 'Baik',  emoji: '😊', color: '#10b981' },
+      ]);
+    });
+  }, []);
+
+  // [PBI-16 CREATE] Handler klik mood: set pilihan + kirim log anonim ke backend
+  const handleMoodClick = async (option: MoodOption) => {
+    setSelectedMoodId(option.id);
+    setMoodLogSent(false);
+    try {
+      await api.logMood(option.id); // POST /api/mood-logs — anonim, tanpa user_id
+      setMoodLogSent(true);
+    } catch {
+      // Gagal log tidak menghentikan UX — tetap tampilkan pesan penguatan
+    }
+  };
+
+  const selectedMoodOption = moodOptions.find((m) => m.id === selectedMoodId);
+  const selectedMoodMessage =
+    selectedMoodOption
+      ? moodMessages[selectedMoodOption.label.toLowerCase()] ??
+        'Terima kasih sudah berbagi perasaanmu. Kamu tidak sendirian.'
+      : null;
+
+  // Bullying screener quiz (soal ditarik dari endpoint publik PBI 13)
+  const [quizQuestions, setQuizQuestions] = useState<QuizItem[]>(FALLBACK_QUIZ);
   const [quizStep, setQuizStep] = useState(1);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswers, setQuizAnswers] = useState<{ id_soal: number; pilihan: 'a' | 'b' }[]>([]);
 
-  const handleQuizAnswer = (isBullyFactor: boolean) => {
-    const newScore = isBullyFactor ? quizScore + 1 : quizScore;
-    setQuizScore(newScore);
+  useEffect(() => {
+    let active = true;
+
+    api
+      .getQuizQuestions()
+      .then((res) => {
+        const list = (res.data || []).filter(
+          (q) => q.pertanyaan && q.pilihan_a && q.pilihan_b
+        );
+        if (active && list.length > 0) {
+          setQuizQuestions(list);
+        }
+      })
+      .catch(() => {
+        // Gunakan FALLBACK_QUIZ jika endpoint publik belum tersedia.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const maxQuizScore = quizQuestions.reduce(
+    (total, q) => total + Math.max(q.bobot_a, q.bobot_b),
+    0
+  );
+  const quizPassed = maxQuizScore > 0 && quizScore >= Math.ceil(maxQuizScore / 2);
+
+  const handleQuizAnswer = (weight: number, pilihan: 'a' | 'b', idSoal?: number) => {
+    const nextScore = quizScore + weight;
+    const nextAnswers = idSoal ? [...quizAnswers, { id_soal: idSoal, pilihan }] : quizAnswers;
+    const isLast = quizStep >= quizQuestions.length;
+
+    setQuizScore(nextScore);
+    setQuizAnswers(nextAnswers);
     setQuizStep((prev) => prev + 1);
+
+    if (isLast) {
+      const payload =
+        nextAnswers.length > 0
+          ? { answers: nextAnswers }
+          : { skor_total: nextScore, skor_maksimal: maxQuizScore };
+      api.submitQuiz(payload).catch(() => {
+        // Pencatatan hasil bersifat non-blocking agar UX siswa tetap lancar.
+      });
+    }
   };
 
   const resetQuiz = () => {
     setQuizStep(1);
     setQuizScore(0);
+    setQuizAnswers([]);
   };
 
   const categories = [
@@ -134,15 +248,10 @@ export default function HomePage() {
       >
         <BullyingIllustrationBackground variant="hero" />
 
+        <AnnouncementBanner />
+
         <div className="container" style={{ position: 'relative', zIndex: 2, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3.5rem', alignItems: 'center' }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(30, 58, 138, 0.45)', border: '1px solid rgba(56, 189, 248, 0.35)', padding: '0.35rem 0.85rem', borderRadius: '9999px', marginBottom: '1.25rem', backdropFilter: 'blur(8px)' }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#38bdf8', boxShadow: '0 0 8px #38bdf8' }}></span>
-              <span className="tech-font" style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7dd3fc', letterSpacing: '0.04em' }}>
-                <DecryptedText text="YOUTHHEAL // RUANG AMAN & TERPERCAYA" speed={40} maxIterations={10} />
-              </span>
-            </div>
-
             <h1 style={{ fontSize: 'clamp(2.4rem, 4.6vw, 3.8rem)', fontWeight: 800, lineHeight: 1.16, letterSpacing: '-0.03em', marginBottom: '1.25rem', color: '#ffffff' }}>
               Hentikan{' '}
               <span style={{ color: '#38bdf8', textShadow: '0 0 24px rgba(56, 189, 248, 0.45)', display: 'inline-block' }}>
@@ -289,30 +398,32 @@ export default function HomePage() {
                 </ScrollReveal>
 
                 <ScrollReveal delay={280} distance={18}>
+                  {/* [PBI-16 CREATE] Tombol mood dirender dari DB, bukan hardcoded */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.85rem', marginBottom: '1.5rem' }}>
-                    {[
-                      { key: 'sedih', label: '😢 Sedih' },
-                      { key: 'cemas', label: '😰 Cemas' },
-                      { key: 'marah', label: '😡 Marah' },
-                      { key: 'baik', label: '😊 Baik' },
-                    ].map((item) => (
+                    {moodOptions.length === 0 && (
+                      <p style={{ gridColumn: '1 / -1', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
+                        Belum ada pilihan emosi yang tersedia saat ini.
+                      </p>
+                    )}
+                    {moodOptions.map((option) => (
                       <button
-                        key={item.key}
+                        key={option.id}
                         type="button"
-                        onClick={() => setSelectedMood(item.key)}
-                        className={selectedMood === item.key ? 'btn-pill-primary' : 'btn-pill-ghost'}
+                        onClick={() => handleMoodClick(option)} // [PBI-16 CREATE] log anonim on click
+                        className={selectedMoodId === option.id ? 'btn-pill-primary' : 'btn-pill-ghost'}
                         style={{ padding: '0.7rem 1rem', fontSize: '0.875rem', cursor: 'pointer' }}
                       >
-                        {item.label}
+                        {option.emoji} {option.label}
                       </button>
                     ))}
                   </div>
                 </ScrollReveal>
               </div>
 
-              {selectedMood && (
+              {/* [PBI-16 CREATE] Pesan penguatan muncul setelah mood diklik & log terkirim */}
+              {selectedMoodMessage && (
                 <div style={{ background: '#ffffff', border: '1px solid #bfdbfe', borderLeft: '4px solid var(--primary)', padding: '1rem 1.25rem', borderRadius: '18px', fontSize: '0.875rem', color: 'var(--text)', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.06)' }}>
-                  {moodResponses[selectedMood]}
+                  {selectedMoodMessage}
                 </div>
               )}
             </SpotlightCard>
@@ -338,50 +449,33 @@ export default function HomePage() {
                 </ScrollReveal>
                 <ScrollReveal delay={320} distance={14}>
                   <p style={{ fontSize: '0.875rem', color: '#cbd5e1', marginBottom: '1.75rem', lineHeight: 1.6 }}>
-                    Jawab 3 pertanyaan objektif ini untuk mengenali situasi yang sedang kamu hadapi di sekolah.
+                    Jawab {quizQuestions.length} pertanyaan objektif ini untuk mengenali situasi yang sedang kamu hadapi di sekolah.
                   </p>
                 </ScrollReveal>
 
                 <ScrollReveal delay={380} distance={16}>
-                  {quizStep === 1 && (
-                    <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [1/3] Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Berulang</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Hanya Sekali / Tidak</button>
+                  {quizStep <= quizQuestions.length && (() => {
+                    const question = quizQuestions[quizStep - 1];
+                    return (
+                      <div>
+                        <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
+                          [{quizStep}/{quizQuestions.length}] {question.pertanyaan}
+                        </p>
+                        <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                          <button className="btn-pill-primary" onClick={() => handleQuizAnswer(question.bobot_a, 'a', question.id_soal)} style={{ padding: '0.6rem 1.3rem' }}>
+                            {question.pilihan_a}
+                          </button>
+                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b, 'b', question.id_soal)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
+                            {question.pilihan_b}
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
-                  {quizStep === 2 && (
+                  {quizStep > quizQuestions.length && (
                     <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [2/3] Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Tetap Melanjutkan</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Tidak, Mereka Berhenti</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {quizStep === 3 && (
-                    <div>
-                      <p className="tech-font" style={{ fontSize: '0.95rem', fontWeight: 600, marginBottom: '1.25rem', color: '#f8fafc' }}>
-                        [3/3] Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?
-                      </p>
-                      <div style={{ display: 'flex', gap: '0.85rem' }}>
-                        <button className="btn-pill-primary" onClick={() => handleQuizAnswer(true)} style={{ padding: '0.6rem 1.3rem' }}>Ya, Ada Ketimpangan</button>
-                        <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(false)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>Tidak, Hubungan Setara</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {quizStep > 3 && (
-                    <div>
-                      {quizScore >= 2 ? (
+                      {quizPassed ? (
                         <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', padding: '1.35rem', borderRadius: '18px' }}>
                           <div style={{ fontWeight: 800, color: '#fca5a5', marginBottom: '0.4rem', fontSize: '1rem' }}>
                             ⚠ Indikasi Kuat Perundungan
@@ -579,6 +673,9 @@ export default function HomePage() {
         </div>
         </div>
       </section>
+
+      {/* Berita / Artikel */}
+      <ArticleSection />
 
       {/* Emergency Crisis Hotlines */}
       <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #091225 0%, #172554 100%)' }}>

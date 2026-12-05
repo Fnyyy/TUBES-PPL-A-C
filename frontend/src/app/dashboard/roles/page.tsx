@@ -222,7 +222,7 @@ export default function RolesPage() {
             <span className="nav-icon">▦</span>
             Dashboard
           </Link>
-          <Link href="/dashboard" className="nav-item">
+          <Link href="/dashboard/accounts" className={`nav-item ${pathname === '/dashboard/accounts' ? 'active' : ''}`}>
             <span className="nav-icon">♙</span>
             Manajemen Akun
           </Link>

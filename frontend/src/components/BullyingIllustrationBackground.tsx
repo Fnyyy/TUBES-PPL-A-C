@@ -84,7 +84,7 @@ export default function BullyingIllustrationBackground({
 
         {/* ---------------- BASE DARK CANVAS ---------------- */}
         <rect width="1440" height="850" fill="#080d1a" />
-
+        
         {/* Ambient Dark Navy/Indigo Glow beneath artwork on the right */}
         <circle cx="980" cy="460" r="420" fill="#13203c" opacity="0.65" />
         <circle cx="1200" cy="300" r="300" fill="#1e1834" opacity="0.4" />

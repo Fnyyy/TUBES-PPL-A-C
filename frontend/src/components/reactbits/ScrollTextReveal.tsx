@@ -21,7 +21,7 @@ export function ScrollTextReveal({
   as: Component = 'span',
   once = false,
 }: ScrollTextRevealProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<any>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
@@ -53,7 +53,8 @@ export function ScrollTextReveal({
 
   return (
     <Component
-      ref={ref}
+      // `Component` is a union of tags; cast so the ref fits whichever tag is rendered.
+      ref={ref as React.Ref<never>}
       className={`scroll-text-reveal ${className}`}
       style={{ display: 'inline', ...style }}
     >

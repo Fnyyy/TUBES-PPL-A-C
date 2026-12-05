@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -20,41 +19,29 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        // Auto-seed admin jika akun belum terdaftar
+        // Auto-seed admin jika akun belum terdaftar tetapi menggunakan kredensial default
         if (User::where('email', $credentials['email'])->doesntExist()) {
-            $defaultEmails = [
-                'bk@sekolah.ac.id',
-                'bk@sekolah.sch.id',
-                'admin@sekolah.ac.id',
-            ];
-
-            if (
-                in_array(strtolower($credentials['email']), $defaultEmails)
-                && $credentials['password'] === 'password'
-            ) {
+            $defaultEmails = ['bk@sekolah.ac.id', 'bk@sekolah.sch.id', 'admin@sekolah.ac.id'];
+            if (in_array(strtolower($credentials['email']), $defaultEmails) && $credentials['password'] === 'password') {
                 User::create([
-                    'name' => 'Guru BK',
-                    'email' => strtolower($credentials['email']),
+                    'name'     => 'Guru BK',
+                    'email'    => strtolower($credentials['email']),
                     'password' => Hash::make('password'),
-                    'role' => 'admin',
+                    'role'     => 'admin',
                 ]);
             }
         }
 
-        if (!Auth::attempt($credentials)) {
+        $user = User::where('email', $credentials['email'])->first();
+
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => [
-                    'Email atau password salah. Pastikan email dan password sesuai.',
-                ],
+                'email' => ['Email atau password salah. Pastikan email dan password sesuai.'],
             ]);
         }
 
-        $user = Auth::user();
-
         // Periksa status akun konselor atau staf mitra
         if ($user->counselorProfile && !$user->counselorProfile->is_active) {
-            Auth::logout();
-
             throw ValidationException::withMessages([
                 'email' => [
                     'Akun sudah dinonaktifkan. Silakan hubungi administrator.',
@@ -104,6 +91,8 @@ class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        return response()->json([
+            'user' => $request->user(),
+        ]);
     }
 }

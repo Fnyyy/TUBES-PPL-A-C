@@ -220,7 +220,7 @@ export default function ActivityLogsPage() {
           <Link href="/dashboard" className="nav-item">
             <Icon name="grid" /> <span>Dashboard</span>
           </Link>
-          <Link href="/dashboard" className="nav-item">
+          <Link href="/dashboard/accounts" className="nav-item">
             <Icon name="users" /> <span>Manajemen Akun</span>
           </Link>
           <Link href="/dashboard/roles" className="nav-item">
