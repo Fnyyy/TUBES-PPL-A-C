@@ -25,8 +25,12 @@ export default function LoginPage() {
       localStorage.setItem('youtheal_user', JSON.stringify(res.user));
       router.push('/dashboard');
     } catch (err: unknown) {
-      const apiErr = err as { status?: number; data?: { message?: string } };
-      setError(apiErr?.data?.message || 'Kredensial login tidak valid. Pastikan email dan password terdaftar.');
+      const apiErr = err as { status?: number; data?: { message?: string; errors?: Record<string, string[]> } };
+      const errorMessage =
+        apiErr?.data?.message ||
+        (apiErr?.data?.errors ? Object.values(apiErr.data.errors).flat()[0] : null) ||
+        'Kredensial login tidak valid. Pastikan email dan password terdaftar.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -40,7 +44,7 @@ export default function LoginPage() {
         </div>
         <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.4rem' }}>
           <span className="text-mask-wrapper">
-            <span className="text-mask-reveal delay-100">Portal Konselor </span>
+            <span className="text-mask-reveal delay-100">Portal Konselor</span>{' '}
             <span className="text-mask-reveal delay-200 text-mask-shimmer" style={{ fontWeight: 800 }}>
               BK
             </span>
