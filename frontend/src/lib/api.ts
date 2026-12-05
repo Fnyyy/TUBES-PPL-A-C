@@ -77,6 +77,9 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // Pengumuman publik & mitra (PBI 19)
+  getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
+
   // Auth
   login: (email: string, password: string) =>
     request<{ user: User; token: string }>("/login", {
@@ -135,6 +138,24 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ message }),
     }),
+
+  // Admin Announcements
+  getAdminAnnouncements: (params?: { status?: string; search?: string; category?: string }) =>
+    request<{ data: Announcement[] }>('/admin/announcements', { params }),
+  createAnnouncement: (payload: AnnouncementPayload) =>
+    request<{ message: string; data: Announcement }>('/admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAnnouncement: (id: number, payload: Partial<AnnouncementPayload>) =>
+    request<{ message: string; data: Announcement }>(`/admin/announcements/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteAnnouncement: (id: number) =>
+    request<{ message: string }>(`/admin/announcements/${id}`, {
+      method: 'DELETE',
+    }),
 };
 
 export type TrackResult = {
@@ -182,6 +203,24 @@ export type User = {
   role: string;
 };
 
+export type AnnouncementCategory = 'kampanye' | 'sekolah' | 'mitra' | 'umum';
+export type AnnouncementStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+
+export type Announcement = {
+  id: number;
+  title: string;
+  content: string;
+  category: AnnouncementCategory;
+  partner_name: string | null;
+  start_date: string;
+  end_date: string;
+  is_active: boolean;
+  status: AnnouncementStatus;
+  author?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
 export type SoalKuis = {
   id_soal: number;
   pertanyaan: string;
@@ -194,6 +233,16 @@ export type SoalKuis = {
   kuisrekomendasi_id: number | null;
   created_at?: string;
   updated_at?: string;
+};
+
+export type AnnouncementPayload = {
+  title: string;
+  content: string;
+  category?: AnnouncementCategory;
+  partner_name?: string | null;
+  start_date: string;
+  end_date: string;
+  is_active?: boolean;
 };
 
 export type SoalKuisInput = {
