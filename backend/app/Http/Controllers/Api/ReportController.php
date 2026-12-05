@@ -137,8 +137,22 @@ class ReportController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+        ]);
+
         $reports = $this->accessibleReports($request)
             ->with('category')
+            ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            ->when($filters['search'] ?? null, function (Builder $q, string $search) {
+                // Cari berdasarkan kode tiket, deskripsi, atau lokasi kejadian.
+                $q->where(function (Builder $inner) use ($search) {
+                    $inner->where('tracking_code', 'like', '%' . strtoupper($search) . '%')
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhere('incident_location', 'like', "%{$search}%");
+                });
+            })
             ->orderByDesc('created_at')
             ->paginate(15);
 
