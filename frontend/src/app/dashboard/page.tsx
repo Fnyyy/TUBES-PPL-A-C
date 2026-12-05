@@ -173,6 +173,27 @@ export default function DashboardPage() {
     router.push('/login');
   };
 
+  // PBI-03: buka modal lalu muat detail lengkap (riwayat tanggapan & memo internal)
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const refreshReportDetail = async (id: number) => {
+    setDetailLoading(true);
+    try {
+      const res = await api.getReportDetail(id);
+      setSelectedReport((current) => (current && current.id === id ? res.data : current));
+    } catch {
+      // tetap tampilkan data ringkas dari tabel
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const openReport = (report: DashboardReport) => {
+    setSelectedReport(report);
+    setActionSuccess(null);
+    refreshReportDetail(report.id);
+  };
+
   const handleUpdateStatus = async (newStatus: string) => {
     if (!selectedReport) return;
     setUpdatingStatus(true);
@@ -197,6 +218,7 @@ export default function DashboardPage() {
       setActionSuccess('Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.');
       setReplyMessage('');
       loadReports();
+      refreshReportDetail(selectedReport.id);
     } catch {
       alert('Gagal mengirim tanggapan');
     } finally {
@@ -584,10 +606,7 @@ export default function DashboardPage() {
                       </td>
                       <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
                         <button
-                          onClick={() => {
-                            setSelectedReport(r);
-                            setActionSuccess(null);
-                          }}
+                          onClick={() => openReport(r)}
                           className="btn btn-secondary"
                           style={{ padding: '0.35rem 0.75rem', fontSize: '0.775rem' }}
                         >
@@ -708,6 +727,43 @@ export default function DashboardPage() {
               <div style={{ padding: '1rem', background: '#ffffff', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem', lineHeight: 1.7 }}>
                 {selectedReport.description}
               </div>
+            </div>
+
+            {/* PBI-03: Riwayat tanggapan & memo rujukan internal */}
+            <div style={{ marginBottom: '1.5rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                Riwayat Tindak Lanjut:
+              </div>
+              {detailLoading && !selectedReport.responses ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Memuat riwayat...</div>
+              ) : !selectedReport.responses || selectedReport.responses.length === 0 ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Belum ada tanggapan atau memo.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  {selectedReport.responses.map((resp) => (
+                    <div
+                      key={resp.id}
+                      style={{
+                        padding: '0.75rem 1rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border)',
+                        borderLeft: `4px solid ${resp.is_internal ? '#f59e0b' : 'var(--primary)'}`,
+                        background: resp.is_internal ? '#fffbeb' : '#ffffff',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
+                        <span>
+                          <strong>{resp.user?.name || 'Konselor'}</strong>
+                          {resp.is_internal ? ' · Memo internal (tidak terlihat pelapor)' : ' · Tanggapan ke pelapor'}
+                        </span>
+                        <span>{new Date(resp.created_at).toLocaleString('id-ID')}</span>
+                      </div>
+                      <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{resp.message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Change Status Action */}
