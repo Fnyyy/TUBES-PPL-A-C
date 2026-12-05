@@ -179,6 +179,30 @@ class ReportController extends Controller
     }
 
     /**
+     * Detail laporan untuk konselor, termasuk riwayat tanggapan & memo internal (PBI-03).
+     */
+    public function show(Request $request, string $report): JsonResponse
+    {
+        $reportData = $this->accessibleReports($request)
+            ->with([
+                'category',
+                'institution:id,name',
+                'responses' => fn ($q) => $q->orderBy('created_at'),
+                'responses.user:id,name',
+            ])
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData) {
+            return response()->json([
+                'message' => 'Laporan tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
+        return response()->json(['data' => $reportData]);
+    }
+
+    /**
      * Menampilkan file bukti laporan secara aman (PBI-02).
      * Hanya pengguna yang berhak mengakses laporan tersebut yang dapat melihatnya.
      */
