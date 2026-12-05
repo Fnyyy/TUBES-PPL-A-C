@@ -319,6 +319,9 @@ export const api = {
 
 export type TrackResult = {
   tracking_code: string;
+  // PBI-01: kanal & pihak penangan laporan
+  source?: ReportSource;
+  handled_by?: string;
   category: string;
   severity: string | null;
   description: string;
