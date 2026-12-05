@@ -760,6 +760,29 @@ export default function DashboardPage() {
                 <span style={{ color: 'var(--text-muted)' }}>Lokasi:</span>{' '}
                 <strong>{selectedReport.incident_location || '-'}</strong>
               </div>
+              {/* PBI-03: tag routing kasus & urgensi */}
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Kanal:</span>{' '}
+                <strong>
+                  {selectedReport.source === 'school'
+                    ? `Sekolah Mitra — ${selectedReport.institution?.name || '-'}`
+                    : 'Publik / Independen'}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Urgensi:</span>{' '}
+                <strong>{selectedReport.severity === 'Parah' ? 'Darurat' : selectedReport.severity || '-'}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Tanggal Kejadian:</span>{' '}
+                <strong>
+                  {selectedReport.incident_date ? new Date(selectedReport.incident_date).toLocaleDateString('id-ID') : '-'}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Dilaporkan:</span>{' '}
+                <strong>{new Date(selectedReport.created_at).toLocaleString('id-ID')}</strong>
+              </div>
             </div>
 
             <div style={{ marginBottom: '1.5rem' }}>
