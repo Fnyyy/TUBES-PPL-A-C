@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Report;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -51,7 +54,11 @@ class ReportController extends Controller
             'incident_date' => 'nullable|date|before_or_equal:today',
             'incident_location' => 'nullable|string|max:255',
             'description' => 'required|string|min:30|max:2000',
-            'photo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
+            // PBI-02: bukti berupa tangkapan layar/foto atau dokumen PDF, maks. 5MB
+            'photo' => 'nullable|file|mimes:png,jpg,jpeg,webp,pdf|max:5120',
+        ], [
+            'photo.mimes' => 'Format bukti harus JPG, PNG, WebP, atau PDF.',
+            'photo.max' => 'Ukuran file bukti maksimal 5MB.',
         ]);
 
         $source = $validated['source'] ?? 'public';
@@ -81,8 +88,10 @@ class ReportController extends Controller
         }
 
         if ($request->hasFile('photo')) {
+            // PBI-02: bukti disimpan di disk privat (bukan public) agar tidak bisa
+            // diakses lewat URL langsung; hanya konselor berwenang yang bisa melihatnya.
             $validated['photo_path'] = $request->file('photo')
-                ->store('reports', 'public');
+                ->store('reports/evidence', 'local');
         }
 
         unset($validated['photo']);
@@ -103,7 +112,13 @@ class ReportController extends Controller
      */
     public function track(string $code): JsonResponse
     {
-        $report = Report::with(['category', 'responses.user:id,name'])
+        // Memo internal konselor (PBI-03) tidak pernah dikirim ke pelapor.
+        $report = Report::with([
+            'category',
+            'institution:id,name',
+            'responses' => fn ($q) => $q->where('is_internal', false)->orderBy('created_at'),
+            'responses.user:id,name',
+        ])
             ->where('tracking_code', strtoupper($code))
             ->first();
 
@@ -116,17 +131,23 @@ class ReportController extends Controller
         return response()->json([
             'report' => [
                 'tracking_code' => $report->tracking_code,
+                // PBI-01: pelapor dapat melihat ke mana laporannya diteruskan
+                'source' => $report->source ?? 'public',
+                'handled_by' => $report->source === 'school'
+                    ? 'Guru BK ' . ($report->institution?->name ?? 'Sekolah Mitra')
+                    : 'Konselor Publik YouthHeal',
                 'category' => $report->category->name,
                 'severity' => $report->severity,
                 'description' => $report->description,
                 'status' => $report->status,
                 'incident_date' => $report->incident_date?->format('Y-m-d'),
                 'incident_location' => $report->incident_location,
-                'created_at' => $report->created_at->format('d M Y, H:i'),
+                // ISO 8601 agar dapat diparse konsisten di semua browser; format tampilan diatur frontend.
+                'created_at' => $report->created_at->toIso8601String(),
                 'responses' => $report->responses->map(fn ($r) => [
                     'staff' => $r->user->name,
                     'message' => $r->message,
-                    'created_at' => $r->created_at->format('d M Y, H:i'),
+                    'created_at' => $r->created_at->toIso8601String(),
                 ]),
             ],
         ]);
@@ -137,12 +158,87 @@ class ReportController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+        ]);
+
         $reports = $this->accessibleReports($request)
-            ->with('category')
+            ->with(['category', 'institution:id,name'])
+            ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
+            // Kanal pelaporan: Publik vs Sekolah Mitra
+            ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
+            // Tingkat urgensi
+            ->when($filters['severity'] ?? null, fn (Builder $q, string $severity) => $q->where('severity', $severity))
+            ->when($filters['search'] ?? null, function (Builder $q, string $search) {
+                // Cari berdasarkan kode tiket, pelaku, deskripsi, atau lokasi kejadian.
+                $q->where(function (Builder $inner) use ($search) {
+                    $inner->where('tracking_code', 'like', '%' . strtoupper($search) . '%')
+                        ->orWhere('perpetrator_name', 'like', "%{$search}%")
+                        ->orWhere('description', 'like', "%{$search}%")
+                        ->orWhere('incident_location', 'like', "%{$search}%");
+                });
+            })
             ->orderByDesc('created_at')
             ->paginate(15);
 
         return response()->json($reports);
+    }
+
+    /**
+     * Detail laporan untuk konselor, termasuk riwayat tanggapan & memo internal (PBI-03).
+     */
+    public function show(Request $request, string $report): JsonResponse
+    {
+        $reportData = $this->accessibleReports($request)
+            ->with([
+                'category',
+                'institution:id,name',
+                'responses' => fn ($q) => $q->orderBy('created_at'),
+                'responses.user:id,name',
+            ])
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData) {
+            return response()->json([
+                'message' => 'Laporan tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
+        return response()->json(['data' => $reportData]);
+    }
+
+    /**
+     * Menampilkan file bukti laporan secara aman (PBI-02).
+     * Hanya pengguna yang berhak mengakses laporan tersebut yang dapat melihatnya.
+     */
+    public function evidence(Request $request, string $report): StreamedResponse|JsonResponse
+    {
+        $reportData = $this->accessibleReports($request)
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData || !$reportData->photo_path) {
+            return response()->json([
+                'message' => 'Bukti tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
+        // Laporan lama masih tersimpan di disk public.
+        $disk = Storage::disk('local')->exists($reportData->photo_path) ? 'local' : 'public';
+
+        if (!Storage::disk($disk)->exists($reportData->photo_path)) {
+            return response()->json(['message' => 'File bukti tidak tersedia.'], 404);
+        }
+
+        return Storage::disk($disk)->response($reportData->photo_path, null, [
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
@@ -166,7 +262,17 @@ class ReportController extends Controller
             'status' => 'required|in:Pending,Investigating,Ditanggapi',
         ]);
 
+        $oldStatus = $reportData->status;
         $reportData->update($validated);
+
+        // Audit trail tindak lanjut laporan (terintegrasi dengan PBI-09)
+        ActivityLogger::log(
+            'report_status_updated',
+            "Status laporan {$reportData->tracking_code} diubah dari {$oldStatus} menjadi {$validated['status']}.",
+            $reportData,
+            ['status' => $oldStatus],
+            ['status' => $validated['status']]
+        );
 
         return response()->json([
             'message' => 'Status laporan berhasil diperbarui.',
@@ -192,21 +298,41 @@ class ReportController extends Controller
 
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
+            // PBI-03: true = memo rujukan internal (tidak terlihat oleh pelapor)
+            'is_internal' => 'sometimes|boolean',
         ]);
 
-        $reportData->responses()->create([
+        $isInternal = (bool) ($validated['is_internal'] ?? false);
+
+        $response = $reportData->responses()->create([
             'user_id' => $request->user()->id,
             'message' => $validated['message'],
+            'is_internal' => $isInternal,
         ]);
 
-        if ($reportData->status === 'Pending') {
+        // Isi pesan tidak dicatat di log demi kerahasiaan pelapor.
+        ActivityLogger::log(
+            $isInternal ? 'report_internal_memo_added' : 'report_responded',
+            $isInternal
+                ? "Memo rujukan internal ditambahkan pada laporan {$reportData->tracking_code}."
+                : "Tanggapan dikirim ke pelapor laporan {$reportData->tracking_code}.",
+            $reportData,
+            null,
+            ['is_internal' => $isInternal]
+        );
+
+        // Hanya tanggapan yang dikirim ke pelapor yang memajukan status laporan.
+        if (!$isInternal && $reportData->status === 'Pending') {
             $reportData->update([
                 'status' => 'Investigating',
             ]);
         }
 
         return response()->json([
-            'message' => 'Tanggapan berhasil dikirim.',
+            'message' => $isInternal
+                ? 'Memo rujukan internal berhasil disimpan.'
+                : 'Tanggapan berhasil dikirim.',
+            'response' => $response,
         ]);
     }
 }

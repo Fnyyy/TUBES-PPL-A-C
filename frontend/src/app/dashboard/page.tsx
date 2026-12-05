@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
+import type { DashboardReportFilters, ReportSource } from '@/lib/api';
+import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -25,6 +27,8 @@ export default function DashboardPage() {
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
+  const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // [PBI-16 READ] State Statistik Agregat Mood Siswa
@@ -106,12 +110,20 @@ export default function DashboardPage() {
     }
   };
 
-  const loadReports = async (query = searchQuery, status = filterStatus) => {
+  const loadReports = async (
+    query = searchQuery,
+    status = filterStatus,
+    sourceFilter = filterSource,
+    severityFilter = filterSeverity,
+  ) => {
     setLoading(true);
     try {
-      const params: { status?: string; search?: string } = {};
+      const params: DashboardReportFilters = {};
       if (status !== 'all') params.status = status;
       if (query.trim()) params.search = query.trim();
+      // PBI-01: filter kanal pelaporan & urgensi
+      if (sourceFilter !== 'all') params.source = sourceFilter;
+      if (severityFilter !== 'all') params.severity = severityFilter;
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
     } catch {
@@ -162,16 +174,79 @@ export default function DashboardPage() {
     router.push('/login');
   };
 
+  // PBI-03: buka modal lalu muat detail lengkap (riwayat tanggapan & memo internal)
+  const [detailLoading, setDetailLoading] = useState(false);
+  // PBI-03: true = memo rujukan internal untuk sesama konselor
+  const [replyInternal, setReplyInternal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const refreshReportDetail = async (id: number) => {
+    setDetailLoading(true);
+    try {
+      const res = await api.getReportDetail(id);
+      setSelectedReport((current) => (current && current.id === id ? res.data : current));
+    } catch {
+      // tetap tampilkan data ringkas dari tabel
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  // PBI-02: penampil bukti aman (blob dari endpoint terautentikasi)
+  const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
+  const [evidenceType, setEvidenceType] = useState<string>('');
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+
+  const resetEvidence = () => {
+    setEvidenceUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setEvidenceType('');
+    setEvidenceError(null);
+  };
+
+  const loadEvidence = async (id: number) => {
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+    try {
+      const blob = await api.getReportEvidence(id);
+      resetEvidence();
+      setEvidenceType(blob.type);
+      setEvidenceUrl(URL.createObjectURL(blob));
+    } catch {
+      setEvidenceError('Bukti tidak dapat dimuat atau Anda tidak memiliki akses.');
+    } finally {
+      setEvidenceLoading(false);
+    }
+  };
+
+  const closeReport = () => {
+    resetEvidence();
+    setSelectedReport(null);
+  };
+
+  const openReport = (report: DashboardReport) => {
+    resetEvidence();
+    setSelectedReport(report);
+    setActionSuccess(null);
+    setActionError(null);
+    refreshReportDetail(report.id);
+  };
+
   const handleUpdateStatus = async (newStatus: string) => {
     if (!selectedReport) return;
     setUpdatingStatus(true);
+    setActionError(null);
     try {
       await api.updateReportStatus(selectedReport.id, newStatus);
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
       setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
       loadReports();
-    } catch {
-      alert('Gagal memperbarui status');
+      refreshReportDetail(selectedReport.id);
+    } catch (err) {
+      setActionError(`Gagal memperbarui status: ${extractApiError(err)}`);
     } finally {
       setUpdatingStatus(false);
     }
@@ -181,13 +256,19 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!selectedReport || !replyMessage.trim()) return;
     setReplyLoading(true);
+    setActionError(null);
     try {
-      await api.respondToReport(selectedReport.id, replyMessage.trim());
-      setActionSuccess('Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.');
+      await api.respondToReport(selectedReport.id, replyMessage.trim(), replyInternal);
+      setActionSuccess(
+        replyInternal
+          ? 'Memo rujukan internal tersimpan (tidak terlihat oleh pelapor).'
+          : 'Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.',
+      );
       setReplyMessage('');
       loadReports();
-    } catch {
-      alert('Gagal mengirim tanggapan');
+      refreshReportDetail(selectedReport.id);
+    } catch (err) {
+      setActionError(`Gagal mengirim catatan: ${extractApiError(err)}`);
     } finally {
       setReplyLoading(false);
     }
@@ -465,6 +546,40 @@ export default function DashboardPage() {
           ))}
         </div>
 
+        {/* PBI-01: filter kanal pelaporan & urgensi */}
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <select
+            className="form-input"
+            aria-label="Filter kanal pelaporan"
+            value={filterSource}
+            onChange={(e) => {
+              const value = e.target.value as 'all' | ReportSource;
+              setFilterSource(value);
+              loadReports(searchQuery, filterStatus, value, filterSeverity);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            <option value="all">Semua Kanal</option>
+            <option value="public">Publik / Independen</option>
+            <option value="school">Sekolah Mitra</option>
+          </select>
+          <select
+            className="form-input"
+            aria-label="Filter tingkat urgensi"
+            value={filterSeverity}
+            onChange={(e) => {
+              setFilterSeverity(e.target.value);
+              loadReports(searchQuery, filterStatus, filterSource, e.target.value);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            <option value="all">Semua Urgensi</option>
+            <option value="Ringan">Ringan</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Parah">Darurat</option>
+          </select>
+        </div>
+
         <div style={{ minWidth: '260px' }}>
           <div style={{ position: 'relative' }}>
             <input
@@ -503,6 +618,7 @@ export default function DashboardPage() {
               <thead>
                 <tr style={{ background: 'var(--bg-elevated)', borderBottom: '1px solid var(--border)' }}>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kode Tiket</th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kanal</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Kategori</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Urgensi</th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status</th>
@@ -518,9 +634,19 @@ export default function DashboardPage() {
                       <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
                         {r.tracking_code}
                       </td>
+                      <td style={{ padding: '1rem 1.25rem' }}>
+                        {/* PBI-01: kanal pelaporan (routing kasus) */}
+                        {r.source === 'school' ? (
+                          <span className="badge badge-neutral" title="Laporan terafiliasi sekolah mitra">
+                            {r.institution?.name || 'Sekolah Mitra'}
+                          </span>
+                        ) : (
+                          <span className="badge badge-neutral" title="Laporan umum/independen">Publik</span>
+                        )}
+                      </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{catName}</td>
                       <td style={{ padding: '1rem 1.25rem' }}>
-                        <span className="badge badge-neutral">{r.severity || 'Normal'}</span>
+                        <span className="badge badge-neutral">{r.severity === 'Parah' ? 'Darurat' : r.severity || 'Normal'}</span>
                       </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(r.status)}</td>
                       <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
@@ -528,10 +654,7 @@ export default function DashboardPage() {
                       </td>
                       <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
                         <button
-                          onClick={() => {
-                            setSelectedReport(r);
-                            setActionSuccess(null);
-                          }}
+                          onClick={() => openReport(r)}
                           className="btn btn-secondary"
                           style={{ padding: '0.35rem 0.75rem', fontSize: '0.775rem' }}
                         >
@@ -596,7 +719,7 @@ export default function DashboardPage() {
             justifyContent: 'center',
             padding: '1.5rem',
           }}
-          onClick={() => setSelectedReport(null)}
+          onClick={closeReport}
         >
           <div
             className="card"
@@ -612,7 +735,7 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedReport(null)}
+                onClick={closeReport}
                 className="btn btn-secondary"
                 style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
               >
@@ -623,6 +746,11 @@ export default function DashboardPage() {
             {actionSuccess && (
               <div style={{ background: 'var(--success-subtle)', border: '1px solid #bbf7d0', color: 'var(--success)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
                 {actionSuccess}
+              </div>
+            )}
+            {actionError && (
+              <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: 'var(--danger)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
+                {actionError}
               </div>
             )}
 
@@ -643,6 +771,29 @@ export default function DashboardPage() {
                 <span style={{ color: 'var(--text-muted)' }}>Lokasi:</span>{' '}
                 <strong>{selectedReport.incident_location || '-'}</strong>
               </div>
+              {/* PBI-03: tag routing kasus & urgensi */}
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Kanal:</span>{' '}
+                <strong>
+                  {selectedReport.source === 'school'
+                    ? `Sekolah Mitra — ${selectedReport.institution?.name || '-'}`
+                    : 'Publik / Independen'}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Urgensi:</span>{' '}
+                <strong>{selectedReport.severity === 'Parah' ? 'Darurat' : selectedReport.severity || '-'}</strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Tanggal Kejadian:</span>{' '}
+                <strong>
+                  {selectedReport.incident_date ? new Date(selectedReport.incident_date).toLocaleDateString('id-ID') : '-'}
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Dilaporkan:</span>{' '}
+                <strong>{new Date(selectedReport.created_at).toLocaleString('id-ID')}</strong>
+              </div>
             </div>
 
             <div style={{ marginBottom: '1.5rem' }}>
@@ -652,6 +803,77 @@ export default function DashboardPage() {
               <div style={{ padding: '1rem', background: '#ffffff', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontSize: '0.875rem', lineHeight: 1.7 }}>
                 {selectedReport.description}
               </div>
+            </div>
+
+            {/* PBI-02: Lampiran bukti (diambil lewat endpoint terautentikasi) */}
+            {selectedReport.photo_path && (
+              <div style={{ marginBottom: '1.5rem' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                  Lampiran Bukti:
+                </div>
+                {!evidenceUrl ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={evidenceLoading}
+                    onClick={() => loadEvidence(selectedReport.id)}
+                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                  >
+                    {evidenceLoading ? 'Memuat bukti...' : 'Lihat Bukti'}
+                  </button>
+                ) : evidenceType === 'application/pdf' ? (
+                  <a href={evidenceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+                    Buka dokumen PDF bukti
+                  </a>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- blob URL privat
+                  <img
+                    src={evidenceUrl}
+                    alt="Bukti lampiran laporan"
+                    style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', objectFit: 'contain' }}
+                  />
+                )}
+                {evidenceError && (
+                  <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: '0.4rem' }}>{evidenceError}</p>
+                )}
+              </div>
+            )}
+
+            {/* PBI-03: Riwayat tanggapan & memo rujukan internal */}
+            <div style={{ marginBottom: '1.5rem' }}>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                Riwayat Tindak Lanjut:
+              </div>
+              {detailLoading && !selectedReport.responses ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Memuat riwayat...</div>
+              ) : !selectedReport.responses || selectedReport.responses.length === 0 ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Belum ada tanggapan atau memo.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  {selectedReport.responses.map((resp) => (
+                    <div
+                      key={resp.id}
+                      style={{
+                        padding: '0.75rem 1rem',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border)',
+                        borderLeft: `4px solid ${resp.is_internal ? '#f59e0b' : 'var(--primary)'}`,
+                        background: resp.is_internal ? '#fffbeb' : '#ffffff',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
+                        <span>
+                          <strong>{resp.user?.name || 'Konselor'}</strong>
+                          {resp.is_internal ? ' · Memo internal (tidak terlihat pelapor)' : ' · Tanggapan ke pelapor'}
+                        </span>
+                        <span>{new Date(resp.created_at).toLocaleString('id-ID')}</span>
+                      </div>
+                      <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{resp.message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Change Status Action */}
@@ -675,11 +897,35 @@ export default function DashboardPage() {
 
             {/* Counselor Response Form */}
             <form onSubmit={handleSendResponse} style={{ borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-              <label className="form-label">Tulis Catatan / Tindak Lanjut untuk Pelapor</label>
+              <label className="form-label">
+                {replyInternal ? 'Tulis Memo Rujukan Internal' : 'Tulis Catatan / Tindak Lanjut untuk Pelapor'}
+              </label>
+              {/* PBI-03: pilih tujuan catatan */}
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                {[
+                  { internal: false, label: 'Tanggapan ke pelapor' },
+                  { internal: true, label: 'Memo internal konselor' },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setReplyInternal(opt.internal)}
+                    className={`btn ${replyInternal === opt.internal ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem' }}
+                    aria-pressed={replyInternal === opt.internal}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
               <textarea
                 className="form-textarea"
                 rows={3}
-                placeholder="Tuliskan rekomendasi atau langkah perlindungan yang diambil oleh tim BK..."
+                placeholder={
+                  replyInternal
+                    ? 'Contoh: Rujuk ke psikolog mitra, koordinasi dengan wali kelas 11B...'
+                    : 'Tuliskan rekomendasi atau langkah perlindungan yang diambil oleh tim BK...'
+                }
                 value={replyMessage}
                 onChange={(e) => setReplyMessage(e.target.value)}
                 required
@@ -691,7 +937,7 @@ export default function DashboardPage() {
                 disabled={replyLoading || !replyMessage.trim()}
                 style={{ fontSize: '0.825rem' }}
               >
-                {replyLoading ? 'Mengirim...' : 'Kirim Catatan Konselor'}
+                {replyLoading ? 'Mengirim...' : replyInternal ? 'Simpan Memo Internal' : 'Kirim Catatan Konselor'}
               </button>
             </form>
           </div>
