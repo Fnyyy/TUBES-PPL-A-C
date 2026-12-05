@@ -142,11 +142,12 @@ class ReportController extends Controller
                 'status' => $report->status,
                 'incident_date' => $report->incident_date?->format('Y-m-d'),
                 'incident_location' => $report->incident_location,
-                'created_at' => $report->created_at->format('d M Y, H:i'),
+                // ISO 8601 agar dapat diparse konsisten di semua browser; format tampilan diatur frontend.
+                'created_at' => $report->created_at->toIso8601String(),
                 'responses' => $report->responses->map(fn ($r) => [
                     'staff' => $r->user->name,
                     'message' => $r->message,
-                    'created_at' => $r->created_at->format('d M Y, H:i'),
+                    'created_at' => $r->created_at->toIso8601String(),
                 ]),
             ],
         ]);

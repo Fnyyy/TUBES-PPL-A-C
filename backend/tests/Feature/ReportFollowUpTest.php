@@ -121,6 +121,17 @@ class ReportFollowUpTest extends TestCase
             ->assertJsonPath('report.handled_by', 'Konselor Publik YouthHeal');
     }
 
+    public function test_tracking_dates_are_iso8601(): void
+    {
+        $report = $this->makeReport();
+
+        $createdAt = $this->getJson("/api/reports/track/{$report->tracking_code}")
+            ->assertOk()
+            ->json('report.created_at');
+
+        $this->assertNotFalse(\DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $createdAt));
+    }
+
     public function test_tracking_unknown_code_returns_404(): void
     {
         $this->getJson('/api/reports/track/ZZZZZZ')->assertNotFound();
