@@ -4,39 +4,103 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Report;
-use App\Models\Category;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ReportController extends Controller
 {
+    /**
+     * Menentukan laporan yang boleh diakses pengguna.
+     */
+    private function accessibleReports(Request $request): Builder
+    {
+        $user = $request->user();
+
+        // Super Admin dapat mengakses semua laporan.
+        if ($user->hasRole('super_admin')) {
+            return Report::query();
+        }
+
+        // Konselor Publik hanya dapat mengakses laporan umum.
+        if ($user->hasRole('public_counselor')) {
+            return Report::where('source', 'public');
+        }
+
+        // Admin/Guru BK hanya dapat mengakses laporan institusinya.
+        if ($user->hasRole('school_admin') && $user->institution_id) {
+            return Report::where('source', 'school')
+                ->where('institution_id', $user->institution_id);
+        }
+
+        // Role yang tidak dikenali tidak boleh melihat laporan.
+        return Report::whereRaw('1 = 0');
+    }
+
+    /**
+     * Mengirim laporan baru.
+     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'category_id'       => 'required|exists:categories,id',
-            'severity'          => 'nullable|in:Ringan,Sedang,Parah',
-            'perpetrator_name'  => 'nullable|string|max:255',
-            'incident_date'     => 'nullable|date|before_or_equal:today',
+            'category_id' => 'required|exists:categories,id',
+            'source' => 'sometimes|in:public,school',
+            'institution_id' => 'nullable|exists:institutions,id',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'perpetrator_name' => 'nullable|string|max:255',
+            'incident_date' => 'nullable|date|before_or_equal:today',
             'incident_location' => 'nullable|string|max:255',
-            'description'       => 'required|string|min:30|max:2000',
-            'photo'             => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
+            'description' => 'required|string|min:30|max:2000',
+            'photo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:5120',
         ]);
 
+        $source = $validated['source'] ?? 'public';
+        $institutionId = $validated['institution_id'] ?? null;
+
+        if ($source === 'public') {
+            $institutionId = null;
+        }
+
+        if ($source === 'school') {
+            if (!$institutionId) {
+                return response()->json([
+                    'message' => 'Laporan sekolah harus memiliki institusi.',
+                ], 422);
+            }
+
+            $institutionExists = \App\Models\Institution::where(
+                'id',
+                $institutionId
+            )->where('is_active', true)->exists();
+
+            if (!$institutionExists) {
+                return response()->json([
+                    'message' => 'Institusi tidak ditemukan atau tidak aktif.',
+                ], 422);
+            }
+        }
+
         if ($request->hasFile('photo')) {
-            $validated['photo_path'] = $request->file('photo')->store('reports', 'public');
+            $validated['photo_path'] = $request->file('photo')
+                ->store('reports', 'public');
         }
 
         unset($validated['photo']);
 
+        $validated['source'] = $source;
+        $validated['institution_id'] = $institutionId;
+
         $report = Report::create($validated);
 
         return response()->json([
-            'message'       => 'Laporan berhasil dikirim.',
+            'message' => 'Laporan berhasil dikirim.',
             'tracking_code' => $report->tracking_code,
         ], 201);
     }
 
+    /**
+     * Melacak laporan menggunakan kode pelacakan.
+     */
     public function track(string $code): JsonResponse
     {
         $report = Report::with(['category', 'responses.user:id,name'])
@@ -51,58 +115,98 @@ class ReportController extends Controller
 
         return response()->json([
             'report' => [
-                'tracking_code'     => $report->tracking_code,
-                'category'          => $report->category->name,
-                'severity'          => $report->severity,
-                'description'       => $report->description,
-                'status'            => $report->status,
-                'incident_date'     => $report->incident_date?->format('Y-m-d'),
+                'tracking_code' => $report->tracking_code,
+                'category' => $report->category->name,
+                'severity' => $report->severity,
+                'description' => $report->description,
+                'status' => $report->status,
+                'incident_date' => $report->incident_date?->format('Y-m-d'),
                 'incident_location' => $report->incident_location,
-                'created_at'        => $report->created_at->format('d M Y, H:i'),
-                'responses'         => $report->responses->map(fn ($r) => [
-                    'staff'      => $r->user->name,
-                    'message'    => $r->message,
+                'created_at' => $report->created_at->format('d M Y, H:i'),
+                'responses' => $report->responses->map(fn ($r) => [
+                    'staff' => $r->user->name,
+                    'message' => $r->message,
                     'created_at' => $r->created_at->format('d M Y, H:i'),
                 ]),
             ],
         ]);
     }
 
+    /**
+     * Menampilkan laporan sesuai role dan institusi.
+     */
     public function index(Request $request): JsonResponse
     {
-        $reports = Report::with('category')
+        $reports = $this->accessibleReports($request)
+            ->with('category')
             ->orderByDesc('created_at')
             ->paginate(15);
 
         return response()->json($reports);
     }
 
-    public function updateStatus(Request $request, Report $report): JsonResponse
-    {
+    /**
+     * Memperbarui status laporan.
+     */
+    public function updateStatus(
+        Request $request,
+        string $report
+    ): JsonResponse {
+        $reportData = $this->accessibleReports($request)
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData) {
+            return response()->json([
+                'message' => 'Laporan tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
         $validated = $request->validate([
             'status' => 'required|in:Pending,Investigating,Ditanggapi',
         ]);
 
-        $report->update($validated);
+        $reportData->update($validated);
 
-        return response()->json(['message' => 'Status diperbarui.']);
+        return response()->json([
+            'message' => 'Status laporan berhasil diperbarui.',
+        ]);
     }
 
-    public function respond(Request $request, Report $report): JsonResponse
-    {
+    /**
+     * Memberikan tanggapan pada laporan.
+     */
+    public function respond(
+        Request $request,
+        string $report
+    ): JsonResponse {
+        $reportData = $this->accessibleReports($request)
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData) {
+            return response()->json([
+                'message' => 'Laporan tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
         $validated = $request->validate([
             'message' => 'required|string|max:2000',
         ]);
 
-        $report->responses()->create([
+        $reportData->responses()->create([
             'user_id' => $request->user()->id,
             'message' => $validated['message'],
         ]);
 
-        if ($report->status === 'Pending') {
-            $report->update(['status' => 'Investigating']);
+        if ($reportData->status === 'Pending') {
+            $reportData->update([
+                'status' => 'Investigating',
+            ]);
         }
 
-        return response()->json(['message' => 'Tanggapan berhasil dikirim.']);
+        return response()->json([
+            'message' => 'Tanggapan berhasil dikirim.',
+        ]);
     }
 }

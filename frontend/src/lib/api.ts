@@ -186,6 +186,116 @@ export const api = {
     request<{ message: string }>(`/admin/announcements/${id}`, {
       method: 'DELETE',
     }),
+
+  // ==========================================
+  // PBI-07: MANAJEMEN AKUN KONSELOR
+  // ==========================================
+
+  getCounselors: () =>
+    request<{
+      message: string;
+      data: CounselorAccount[];
+    }>('/v1/counselors'),
+
+  getCounselor: (id: number) =>
+    request<{
+      data: CounselorAccount;
+    }>(`/v1/counselors/${id}`),
+
+  createCounselor: (data: {
+    name: string;
+    email: string;
+    password: string;
+    account_type: 'counselor' | 'partner_staff';
+    institution: string;
+    license_number?: string;
+    availability?: string[];
+  }) =>
+    request<{
+      message: string;
+      data: CounselorAccount;
+    }>('/v1/counselors', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateCounselor: (
+    id: number,
+    data: Partial<{
+      name: string;
+      email: string;
+      password: string;
+      account_type: 'counselor' | 'partner_staff';
+      institution: string;
+      license_number: string;
+      availability: string[];
+    }>
+  ) =>
+    request<{
+      message: string;
+      data: CounselorAccount;
+    }>(`/v1/counselors/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deactivateCounselor: (id: number) =>
+    request<{
+      message: string;
+    }>(`/v1/counselors/${id}`, {
+      method: 'DELETE',
+    }),
+
+  updateCounselorAvailability: (
+    id: number,
+    availability: string[]
+  ) =>
+    request<{
+      message: string;
+      data: CounselorAccount;
+    }>(`/v1/counselors/${id}/availability`, {
+      method: 'PATCH',
+      body: JSON.stringify({ availability }),
+    }),
+
+  // ==========================================
+  // PBI-08: MANAJEMEN ROLE DAN HAK AKSES
+  // ==========================================
+
+  getRoles: () =>
+    request<{
+      message: string;
+      data: RoleAccess[];
+      permissions: RolePermission[];
+    }>('/v1/roles'),
+
+  updateRolePermissions: (
+    id: number,
+    permissions: number[]
+  ) =>
+    request<{
+      message: string;
+      data: RoleAccess;
+    }>(`/v1/roles/${id}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ permissions }),
+    }),
+
+  // ==========================================
+  // PBI-09: RIWAYAT AKTIVITAS
+  // ==========================================
+
+  getActivityLogs: (params?: {
+    page?: string;
+    action?: string;
+    user?: string;
+  }) =>
+    request<{
+      message: string;
+      data: ActivityLogPagination;
+    }>('/v1/activity-logs', {
+      params,
+    }),
 };
 
 export type TrackResult = {
@@ -356,3 +466,65 @@ export function extractApiError(err: unknown): string {
 
   return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
 }
+
+export type CounselorAccount = {
+  id: number;
+  user_id: number;
+  account_type: 'counselor' | 'partner_staff';
+  institution: string;
+  license_number: string | null;
+  availability: string[] | null;
+  is_active: boolean;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+  };
+};
+
+// PBI-08: Permission
+export type RolePermission = {
+  id: number;
+  name: string;
+  display_name: string;
+  description: string | null;
+};
+
+// PBI-08: Role
+export type RoleAccess = {
+  id: number;
+  name: string;
+  display_name: string;
+  description: string | null;
+  permissions: RolePermission[];
+};
+
+// PBI-09: Activity Log
+export type ActivityLog = {
+  id: number;
+  user_id: number | null;
+  action: string;
+  description: string | null;
+  subject_type: string | null;
+  subject_id: number | null;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+};
+
+// PBI-09: Pagination Activity Log
+export type ActivityLogPagination = {
+  current_page: number;
+  data: ActivityLog[];
+  last_page: number;
+  per_page: number;
+  total: number;
+};

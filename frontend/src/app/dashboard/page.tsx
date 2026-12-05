@@ -241,6 +241,28 @@ export default function DashboardPage() {
           >
             <span>😊</span> Kelola Opsi Mood
           </Link>
+          {/* PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas */}
+          <Link
+            href="/dashboard/accounts"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Manajemen Akun
+          </Link>
+          <Link
+            href="/dashboard/roles"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Role &amp; Hak Akses
+          </Link>
+          <Link
+            href="/dashboard/activity-logs"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Riwayat Aktivitas
+          </Link>
           <button
             onClick={handleLogout}
             className="btn btn-secondary"

@@ -131,5 +131,8 @@ class DatabaseSeeder extends Seeder
 
         foreach ($moods as $mood) {
             MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
-        }    }
+        }
+
+        // PBI-07/08: role, permission, dan pemetaan akun (bk@sekolah.ac.id => Super Admin)
+        $this->call(AccessControlSeeder::class);    }
 }
