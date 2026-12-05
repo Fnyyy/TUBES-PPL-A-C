@@ -43,6 +43,7 @@ export default function ReportPage() {
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
 
   const selectEvidence = (candidate: File | undefined) => {
     if (!candidate) return;
@@ -422,15 +423,36 @@ export default function ReportPage() {
               Lampiran Bukti Tangkapan Layar / Foto <span className="form-label-optional">(Opsional)</span>
             </label>
             <div
+              role="button"
+              tabIndex={0}
+              aria-label="Unggah bukti: klik atau seret file ke area ini"
               style={{
-                border: '2px dashed var(--border-strong)',
+                border: `2px dashed ${dragActive ? 'var(--primary)' : 'var(--border-strong)'}`,
                 borderRadius: 'var(--radius-sm)',
                 padding: '1.5rem',
                 textAlign: 'center',
-                background: 'var(--bg-elevated)',
+                background: dragActive ? 'var(--primary-subtle)' : 'var(--bg-elevated)',
                 cursor: 'pointer',
+                transition: 'var(--transition)',
               }}
               onClick={() => document.getElementById('report-file-input')?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  document.getElementById('report-file-input')?.click();
+                }
+              }}
+              // PBI-02: dukungan drag & drop file bukti
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                selectEvidence(e.dataTransfer.files?.[0]);
+              }}
             >
               <input
                 type="file"
