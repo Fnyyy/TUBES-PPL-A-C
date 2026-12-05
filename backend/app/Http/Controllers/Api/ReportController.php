@@ -7,6 +7,8 @@ use App\Models\Report;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
@@ -169,6 +171,36 @@ class ReportController extends Controller
             ->paginate(15);
 
         return response()->json($reports);
+    }
+
+    /**
+     * Menampilkan file bukti laporan secara aman (PBI-02).
+     * Hanya pengguna yang berhak mengakses laporan tersebut yang dapat melihatnya.
+     */
+    public function evidence(Request $request, string $report): StreamedResponse|JsonResponse
+    {
+        $reportData = $this->accessibleReports($request)
+            ->where('id', $report)
+            ->first();
+
+        if (!$reportData || !$reportData->photo_path) {
+            return response()->json([
+                'message' => 'Bukti tidak ditemukan atau Anda tidak memiliki akses.',
+            ], 404);
+        }
+
+        // Laporan lama masih tersimpan di disk public.
+        $disk = Storage::disk('local')->exists($reportData->photo_path) ? 'local' : 'public';
+
+        if (!Storage::disk($disk)->exists($reportData->photo_path)) {
+            return response()->json(['message' => 'File bukti tidak tersedia.'], 404);
+        }
+
+        return Storage::disk($disk)->response($reportData->photo_path, null, [
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
