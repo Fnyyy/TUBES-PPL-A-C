@@ -190,7 +190,43 @@ export default function DashboardPage() {
     }
   };
 
+  // PBI-02: penampil bukti aman (blob dari endpoint terautentikasi)
+  const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
+  const [evidenceType, setEvidenceType] = useState<string>('');
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+
+  const resetEvidence = () => {
+    setEvidenceUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setEvidenceType('');
+    setEvidenceError(null);
+  };
+
+  const loadEvidence = async (id: number) => {
+    setEvidenceLoading(true);
+    setEvidenceError(null);
+    try {
+      const blob = await api.getReportEvidence(id);
+      resetEvidence();
+      setEvidenceType(blob.type);
+      setEvidenceUrl(URL.createObjectURL(blob));
+    } catch {
+      setEvidenceError('Bukti tidak dapat dimuat atau Anda tidak memiliki akses.');
+    } finally {
+      setEvidenceLoading(false);
+    }
+  };
+
+  const closeReport = () => {
+    resetEvidence();
+    setSelectedReport(null);
+  };
+
   const openReport = (report: DashboardReport) => {
+    resetEvidence();
     setSelectedReport(report);
     setActionSuccess(null);
     refreshReportDetail(report.id);
@@ -677,7 +713,7 @@ export default function DashboardPage() {
             justifyContent: 'center',
             padding: '1.5rem',
           }}
-          onClick={() => setSelectedReport(null)}
+          onClick={closeReport}
         >
           <div
             className="card"
@@ -693,7 +729,7 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedReport(null)}
+                onClick={closeReport}
                 className="btn btn-secondary"
                 style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
               >
@@ -734,6 +770,40 @@ export default function DashboardPage() {
                 {selectedReport.description}
               </div>
             </div>
+
+            {/* PBI-02: Lampiran bukti (diambil lewat endpoint terautentikasi) */}
+            {selectedReport.photo_path && (
+              <div style={{ marginBottom: '1.5rem' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
+                  Lampiran Bukti:
+                </div>
+                {!evidenceUrl ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={evidenceLoading}
+                    onClick={() => loadEvidence(selectedReport.id)}
+                    style={{ fontSize: '0.8rem', padding: '0.45rem 0.85rem' }}
+                  >
+                    {evidenceLoading ? 'Memuat bukti...' : 'Lihat Bukti'}
+                  </button>
+                ) : evidenceType === 'application/pdf' ? (
+                  <a href={evidenceUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+                    Buka dokumen PDF bukti
+                  </a>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element -- blob URL privat
+                  <img
+                    src={evidenceUrl}
+                    alt="Bukti lampiran laporan"
+                    style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', objectFit: 'contain' }}
+                  />
+                )}
+                {evidenceError && (
+                  <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: '0.4rem' }}>{evidenceError}</p>
+                )}
+              </div>
+            )}
 
             {/* PBI-03: Riwayat tanggapan & memo rujukan internal */}
             <div style={{ marginBottom: '1.5rem' }}>
