@@ -175,6 +175,8 @@ export default function DashboardPage() {
 
   // PBI-03: buka modal lalu muat detail lengkap (riwayat tanggapan & memo internal)
   const [detailLoading, setDetailLoading] = useState(false);
+  // PBI-03: true = memo rujukan internal untuk sesama konselor
+  const [replyInternal, setReplyInternal] = useState(false);
 
   const refreshReportDetail = async (id: number) => {
     setDetailLoading(true);
@@ -214,8 +216,12 @@ export default function DashboardPage() {
     if (!selectedReport || !replyMessage.trim()) return;
     setReplyLoading(true);
     try {
-      await api.respondToReport(selectedReport.id, replyMessage.trim());
-      setActionSuccess('Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.');
+      await api.respondToReport(selectedReport.id, replyMessage.trim(), replyInternal);
+      setActionSuccess(
+        replyInternal
+          ? 'Memo rujukan internal tersimpan (tidak terlihat oleh pelapor).'
+          : 'Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.',
+      );
       setReplyMessage('');
       loadReports();
       refreshReportDetail(selectedReport.id);
@@ -787,11 +793,35 @@ export default function DashboardPage() {
 
             {/* Counselor Response Form */}
             <form onSubmit={handleSendResponse} style={{ borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-              <label className="form-label">Tulis Catatan / Tindak Lanjut untuk Pelapor</label>
+              <label className="form-label">
+                {replyInternal ? 'Tulis Memo Rujukan Internal' : 'Tulis Catatan / Tindak Lanjut untuk Pelapor'}
+              </label>
+              {/* PBI-03: pilih tujuan catatan */}
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                {[
+                  { internal: false, label: 'Tanggapan ke pelapor' },
+                  { internal: true, label: 'Memo internal konselor' },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setReplyInternal(opt.internal)}
+                    className={`btn ${replyInternal === opt.internal ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem' }}
+                    aria-pressed={replyInternal === opt.internal}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
               <textarea
                 className="form-textarea"
                 rows={3}
-                placeholder="Tuliskan rekomendasi atau langkah perlindungan yang diambil oleh tim BK..."
+                placeholder={
+                  replyInternal
+                    ? 'Contoh: Rujuk ke psikolog mitra, koordinasi dengan wali kelas 11B...'
+                    : 'Tuliskan rekomendasi atau langkah perlindungan yang diambil oleh tim BK...'
+                }
                 value={replyMessage}
                 onChange={(e) => setReplyMessage(e.target.value)}
                 required
@@ -803,7 +833,7 @@ export default function DashboardPage() {
                 disabled={replyLoading || !replyMessage.trim()}
                 style={{ fontSize: '0.825rem' }}
               >
-                {replyLoading ? 'Mengirim...' : 'Kirim Catatan Konselor'}
+                {replyLoading ? 'Mengirim...' : replyInternal ? 'Simpan Memo Internal' : 'Kirim Catatan Konselor'}
               </button>
             </form>
           </div>
