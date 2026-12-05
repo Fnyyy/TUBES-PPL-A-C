@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
+use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
@@ -19,6 +20,7 @@ Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
+Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
@@ -36,6 +38,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PBI-08: Hak akses laporan
     Route::get('/dashboard/reports', [ReportController::class, 'index'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-03: detail laporan + riwayat tanggapan untuk konselor
+    Route::get('/reports/{report}', [ReportController::class, 'show'])
+        ->whereNumber('report')
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-02: lihat bukti laporan secara aman
+    Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
     Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus'])

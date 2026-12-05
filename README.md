@@ -10,10 +10,11 @@ Cloning & modern redesign dari [youtheal-new.vercel.app](https://youtheal-new.ve
 ## Fitur Utama
 
 1. **Laporan 100% Anonim (`/report`)**
-   - Pemilihan kategori bullying (Fisik, Verbal, Siber, Sosial, Pelecehan, Lainnya).
+   - Tipe pelaporan: **Umum/Independen** atau **Afiliasi Sekolah/Kampus Mitra** (dropdown institusi aktif).
+   - Pemilihan kategori bullying (dimuat dari database).
    - Skala urgensi / keparahan kejadian.
    - Pengecekan panjang deskripsi realtime (minimal 30 karakter, maksimal 2000 karakter).
-   - Unggah bukti screenshot/foto (JPG, PNG, WebP).
+   - Unggah bukti JPG, PNG, WebP, atau PDF (maks. 5MB) lewat klik atau drag & drop, dengan pratinjau. File disimpan privat.
    - Pembuatan otomatis **Kode Tiket Unik 6-Karakter** (disimpan pelapor untuk pelacakan).
 
 2. **Lacak Status dengan Debounce (`/track`)**
@@ -23,8 +24,10 @@ Cloning & modern redesign dari [youtheal-new.vercel.app](https://youtheal-new.ve
 
 3. **Portal Khusus Guru BK / Konselor (`/login` & `/dashboard`)**
    - Autentikasi berbasis token Sanctum.
-   - Filter status laporan dan pencarian dengan debounce.
-   - Modal telaah kronologi insiden, pembaruan status, dan pengiriman pesan tindak lanjut ke siswa pelapor.
+   - Filter status, kanal (Publik / Sekolah Mitra), urgensi, dan pencarian dengan debounce.
+   - Akses laporan dibatasi per role (Super Admin, Konselor Publik, Admin/Guru BK sekolah mitra).
+   - Modal telaah kronologi, penampil bukti aman, riwayat tindak lanjut, pembaruan status, tanggapan ke pelapor, dan memo rujukan internal.
+   - Detail API & pengujian: lihat [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
 
 4. **Screener Cepat & Refleksi Emosional**
    - Kuis 3-pertanyaan untuk deteksi dini pola perundungan vs konflik interpersonal biasa.
