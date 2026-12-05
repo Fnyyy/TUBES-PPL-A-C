@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Report;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -253,7 +254,17 @@ class ReportController extends Controller
             'status' => 'required|in:Pending,Investigating,Ditanggapi',
         ]);
 
+        $oldStatus = $reportData->status;
         $reportData->update($validated);
+
+        // Audit trail tindak lanjut laporan (terintegrasi dengan PBI-09)
+        ActivityLogger::log(
+            'report_status_updated',
+            "Status laporan {$reportData->tracking_code} diubah dari {$oldStatus} menjadi {$validated['status']}.",
+            $reportData,
+            ['status' => $oldStatus],
+            ['status' => $validated['status']]
+        );
 
         return response()->json([
             'message' => 'Status laporan berhasil diperbarui.',
@@ -290,6 +301,17 @@ class ReportController extends Controller
             'message' => $validated['message'],
             'is_internal' => $isInternal,
         ]);
+
+        // Isi pesan tidak dicatat di log demi kerahasiaan pelapor.
+        ActivityLogger::log(
+            $isInternal ? 'report_internal_memo_added' : 'report_responded',
+            $isInternal
+                ? "Memo rujukan internal ditambahkan pada laporan {$reportData->tracking_code}."
+                : "Tanggapan dikirim ke pelapor laporan {$reportData->tracking_code}.",
+            $reportData,
+            null,
+            ['is_internal' => $isInternal]
+        );
 
         // Hanya tanggapan yang dikirim ke pelapor yang memajukan status laporan.
         if (!$isInternal && $reportData->status === 'Pending') {
