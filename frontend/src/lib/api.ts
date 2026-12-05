@@ -41,6 +41,36 @@ export type ArticlePayload = {
 export const api = {
   // Public
   getCategories: () => request<{ id: number; name: string }[]>("/categories"),
+
+  // [PBI-16 CREATE] Mood: ambil opsi aktif dari DB (dibutuhkan agar mood picker dinamis)
+  getMoodOptions: () => request<MoodOption[]>('/mood-options'),
+  // [PBI-16 CREATE] Mood: catat log anonim setiap klik mood siswa
+  logMood: (mood_option_id: number) =>
+    request<{ message: string }>('/mood-logs', {
+      method: 'POST',
+      body: JSON.stringify({ mood_option_id }),
+    }),
+  // [PBI-16 CREATE] Admin: tambah opsi mood baru
+  adminCreateMoodOption: (data: { label: string; emoji: string; color?: string; sort_order?: number }) =>
+    request<MoodOption>('/admin/mood-options', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  // [PBI-16 READ] Admin/Staff: ambil semua opsi mood (termasuk non-aktif)
+  adminGetMoodOptions: () => request<MoodOption[]>('/admin/mood-options'),
+  // [PBI-16 UPDATE] Admin: edit atau nonaktifkan opsi mood
+  adminUpdateMoodOption: (id: number, data: Partial<MoodOption>) =>
+    request<MoodOption>(`/admin/mood-options/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  // [PBI-16 DELETE] Admin: hapus opsi mood
+  adminDeleteMoodOption: (id: number) =>
+    request<{ message: string }>(`/admin/mood-options/${id}`, { method: 'DELETE' }),
+  // [PBI-16 READ & UPDATE] Admin/Staff: statistik grafik mood dengan filter tanggal
+  getMoodStats: (params?: { start_date?: string; end_date?: string }) =>
+    request<MoodStatsResponse>('/admin/mood-stats', { params }),
+
   submitReport: (data: FormData) =>
     request<{ message: string; tracking_code: string }>("/reports", {
       method: "POST",
@@ -279,6 +309,38 @@ export type HasilKuisStatistik = {
   total: number;
   breakdown: HasilKuisBreakdown[];
   data: HasilKuis[];
+};
+
+// [PBI-16 CREATE] Tipe opsi mood dari DB
+export type MoodOption = {
+  id: number;
+  label: string;
+  emoji: string;
+  color: string;
+  is_active?: boolean;
+  sort_order?: number;
+};
+
+// [PBI-16 READ] Tipe statistik agregat mood
+export type MoodStatItem = {
+  id: number;
+  label: string;
+  emoji: string;
+  color: string;
+  total: number;
+};
+
+export type MoodTrendItem = {
+  date: string;
+  label: string;
+  color: string;
+  total: number;
+};
+
+export type MoodStatsResponse = {
+  summary: MoodStatItem[];
+  trend: MoodTrendItem[];
+  total: number;
 };
 
 export function extractApiError(err: unknown): string {

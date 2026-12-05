@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Announcement;
 use App\Models\Category;
+use App\Models\MoodOption; // [PBI-16 CREATE]
 use App\Models\SoalKuis;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -29,6 +30,15 @@ class DatabaseSeeder extends Seeder
                 'name'     => 'Guru BK',
                 'password' => Hash::make('password'),
                 'role'     => 'admin',
+            ]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'staff@sekolah.ac.id'],
+            [
+                'name'     => 'Staf Konseling',
+                'password' => Hash::make('password'),
+                'role'     => 'staff',
             ]
         );
 
@@ -110,5 +120,16 @@ class DatabaseSeeder extends Seeder
                 $soal + ['status' => 'aktif']
             );
         }
-    }
+
+        // [PBI-16 CREATE] Seed opsi mood default
+        $moods = [
+            ['label' => 'Sedih',   'emoji' => '😢', 'color' => '#3b82f6', 'sort_order' => 1],
+            ['label' => 'Cemas',   'emoji' => '😰', 'color' => '#f59e0b', 'sort_order' => 2],
+            ['label' => 'Marah',   'emoji' => '😡', 'color' => '#ef4444', 'sort_order' => 3],
+            ['label' => 'Baik',    'emoji' => '😊', 'color' => '#10b981', 'sort_order' => 4],
+        ];
+
+        foreach ($moods as $mood) {
+            MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
+        }    }
 }
