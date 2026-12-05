@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
 import type { DashboardReportFilters, ReportSource } from '@/lib/api';
+import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -177,6 +178,7 @@ export default function DashboardPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   // PBI-03: true = memo rujukan internal untuk sesama konselor
   const [replyInternal, setReplyInternal] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const refreshReportDetail = async (id: number) => {
     setDetailLoading(true);
@@ -229,19 +231,22 @@ export default function DashboardPage() {
     resetEvidence();
     setSelectedReport(report);
     setActionSuccess(null);
+    setActionError(null);
     refreshReportDetail(report.id);
   };
 
   const handleUpdateStatus = async (newStatus: string) => {
     if (!selectedReport) return;
     setUpdatingStatus(true);
+    setActionError(null);
     try {
       await api.updateReportStatus(selectedReport.id, newStatus);
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
       setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
       loadReports();
-    } catch {
-      alert('Gagal memperbarui status');
+      refreshReportDetail(selectedReport.id);
+    } catch (err) {
+      setActionError(`Gagal memperbarui status: ${extractApiError(err)}`);
     } finally {
       setUpdatingStatus(false);
     }
@@ -251,6 +256,7 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!selectedReport || !replyMessage.trim()) return;
     setReplyLoading(true);
+    setActionError(null);
     try {
       await api.respondToReport(selectedReport.id, replyMessage.trim(), replyInternal);
       setActionSuccess(
@@ -261,8 +267,8 @@ export default function DashboardPage() {
       setReplyMessage('');
       loadReports();
       refreshReportDetail(selectedReport.id);
-    } catch {
-      alert('Gagal mengirim tanggapan');
+    } catch (err) {
+      setActionError(`Gagal mengirim catatan: ${extractApiError(err)}`);
     } finally {
       setReplyLoading(false);
     }
@@ -740,6 +746,11 @@ export default function DashboardPage() {
             {actionSuccess && (
               <div style={{ background: 'var(--success-subtle)', border: '1px solid #bbf7d0', color: 'var(--success)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
                 {actionSuccess}
+              </div>
+            )}
+            {actionError && (
+              <div role="alert" style={{ background: '#fef2f2', border: '1px solid #fecaca', color: 'var(--danger)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', fontSize: '0.85rem' }}>
+                {actionError}
               </div>
             )}
 
