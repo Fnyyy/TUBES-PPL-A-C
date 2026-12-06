@@ -154,21 +154,12 @@ class ReportController extends Controller
     }
 
     /**
-     * Menampilkan laporan sesuai role dan institusi.
+     * Laporan yang dapat diakses beserta filter dan urutan dashboard (PBI-01).
+     * Dipakai bersama oleh daftar laporan dan ekspor CSV agar hasilnya konsisten.
      */
-    public function index(Request $request): JsonResponse
+    private function filteredReports(Request $request, array $filters): Builder
     {
-        $filters = $request->validate([
-            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
-            'search' => 'nullable|string|max:100',
-            'source' => 'nullable|in:public,school',
-            'severity' => 'nullable|in:Ringan,Sedang,Parah',
-            'page' => 'nullable|integer|min:1',
-            'sort' => 'nullable|in:priority,latest',
-        ]);
-
-        $reports = $this->accessibleReports($request)
-            ->with(['category', 'institution:id,name'])
+        return $this->accessibleReports($request)
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             // Kanal pelaporan: Publik vs Sekolah Mitra
             ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
@@ -187,6 +178,26 @@ class ReportController extends Controller
                 ($filters['sort'] ?? 'latest') === 'priority',
                 fn (Builder $q) => $this->applyPriorityOrder($q)
             )
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Menampilkan laporan sesuai role dan institusi.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'page' => 'nullable|integer|min:1',
+            'sort' => 'nullable|in:priority,latest',
+        ]);
+
+        $reports = $this->filteredReports($request, $filters)
+            ->with(['category', 'institution:id,name'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(15);
