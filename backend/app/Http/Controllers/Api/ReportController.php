@@ -163,6 +163,7 @@ class ReportController extends Controller
             'search' => 'nullable|string|max:100',
             'source' => 'nullable|in:public,school',
             'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $reports = $this->accessibleReports($request)
