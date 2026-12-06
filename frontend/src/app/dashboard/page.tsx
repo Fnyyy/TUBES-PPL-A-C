@@ -373,20 +373,6 @@ export default function DashboardPage() {
           >
             <span>😊</span> Kelola Opsi Mood
           </Link>
-          {/* [PBI-16 CREATE] Akses ke form tambah opsi mood bagi admin/staff */}
-          <Link
-            href="/dashboard/mood"
-            className="btn btn-secondary"
-            style={{
-              fontSize: "0.825rem",
-              padding: "0.5rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.4rem",
-            }}
-          >
-            <span>😊</span> Kelola Opsi Mood
-          </Link>
           {/* PBI-10: Kelola Artikel */}
           <Link
             href="/dashboard/artikel"
