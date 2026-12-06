@@ -1,13 +1,15 @@
 const API_BASE = '/api';
 
-type FetchOptions = RequestInit & { params?: Record<string, string> };
+type FetchOptions = RequestInit & { params?: Record<string, string | number> };
 
 async function request<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { params, ...init } = options;
   let url = `${API_BASE}${endpoint}`;
 
   if (params) {
-    const query = new URLSearchParams(params).toString();
+    const query = new URLSearchParams(
+      Object.entries(params).map(([k, v]) => [k, String(v)]),
+    ).toString();
     url += `?${query}`;
   }
 
@@ -156,7 +158,7 @@ export const api = {
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: DashboardReportFilters) =>
-    request<{ data: DashboardReport[] }>("/dashboard/reports", { params }),
+    request<PaginatedReports>("/dashboard/reports", { params }),
   // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
   getReportDetail: (id: number) =>
     request<{ data: DashboardReport }>(`/reports/${id}`, { cache: 'no-store' }),
@@ -358,6 +360,16 @@ export type DashboardReportFilters = {
   search?: string;
   source?: ReportSource;
   severity?: string;
+  page?: number;
+};
+
+// PBI-01: bentuk respons paginate() Laravel untuk daftar laporan dashboard
+export type PaginatedReports = {
+  data: DashboardReport[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
 };
 
 // PBI-03: tanggapan untuk pelapor atau memo rujukan internal
