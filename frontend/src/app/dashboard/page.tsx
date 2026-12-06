@@ -685,6 +685,45 @@ export default function DashboardPage() {
             </table>
           </div>
         )}
+
+        {/* PBI-01: kontrol pagination */}
+        {!loading && reportMeta.total > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              padding: '0.85rem 1.25rem',
+              borderTop: '1px solid var(--border)',
+            }}
+          >
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Halaman {reportMeta.currentPage} dari {reportMeta.lastPage} ({reportMeta.total} laporan)
+            </span>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}
+                disabled={reportMeta.currentPage <= 1}
+                onClick={() => goToReportPage(reportMeta.currentPage - 1)}
+              >
+                &larr; Sebelumnya
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '0.4rem 0.9rem', fontSize: '0.8rem' }}
+                disabled={reportMeta.currentPage >= reportMeta.lastPage}
+                onClick={() => goToReportPage(reportMeta.currentPage + 1)}
+              >
+                Berikutnya &rarr;
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Overview Artikel Edukasi */}
