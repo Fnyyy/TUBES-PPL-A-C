@@ -44,6 +44,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
+    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
     // PBI-03: detail laporan + riwayat tanggapan untuk konselor
     Route::get('/reports/{report}', [ReportController::class, 'show'])
         ->whereNumber('report')
