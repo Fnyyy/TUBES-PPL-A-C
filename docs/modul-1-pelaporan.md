@@ -39,6 +39,7 @@ Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul
 | Method | Endpoint | Permission | Keterangan |
 |---|---|---|---|
 | `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity` |
+| `GET` | `/api/dashboard/reports/summary` | `reports.*.view` | Ringkasan statistik (terbatas sesuai role): `total`, `by_status` (Pending/Investigating/Ditanggapi), `by_source` (public/school), `by_severity` (Ringan/Sedang/Parah), `last_7_days` (7 hari terakhir termasuk hari ini) |
 | `GET` | `/api/reports/{id}` | `reports.*.view` | Detail + seluruh riwayat tanggapan (termasuk memo internal) |
 | `GET` | `/api/reports/{id}/evidence` | `reports.*.view` | File bukti (inline, `Cache-Control: no-store`) |
 | `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | `status`: `Pending` / `Investigating` / `Ditanggapi` |
@@ -64,5 +65,6 @@ Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database l
 |---|---|
 | `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, afiliasi sekolah, daftar institusi |
 | `tests/Feature/ReportDashboardTest.php` | Filter dashboard dan isolasi akses per role |
+| `tests/Feature/ReportSummaryTest.php` | Ringkasan statistik dashboard dan isolasi per role |
 | `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
 | `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |
