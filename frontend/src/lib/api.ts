@@ -162,6 +162,22 @@ export const api = {
   // PBI-01: ringkasan statistik laporan (terbatas sesuai role konselor)
   getReportSummary: () =>
     request<ReportSummary>("/dashboard/reports/summary", { cache: 'no-store' }),
+  // PBI-01: unduh CSV laporan sesuai filter aktif lewat fetch Bearer (bukan tautan publik)
+  exportReportsCsv: async (params?: Omit<DashboardReportFilters, 'page'>): Promise<Blob> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('youtheal_token') : null;
+    const query = new URLSearchParams(
+      Object.entries(params ?? {}).map(([k, v]) => [k, String(v)]),
+    ).toString();
+    const res = await fetch(`${API_BASE}/dashboard/reports/export${query ? `?${query}` : ''}`, {
+      headers: { Accept: 'text/csv', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw { status: res.status, data: body };
+    }
+    return res.blob();
+  },
   // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
   getReportDetail: (id: number) =>
     request<{ data: DashboardReport }>(`/reports/${id}`, { cache: 'no-store' }),
