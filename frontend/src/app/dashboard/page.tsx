@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
@@ -18,6 +19,7 @@ import AnnouncementManager from '@/components/AnnouncementManager';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
@@ -33,6 +35,7 @@ export default function DashboardPage() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   useEffect(() => {
+    setMounted(true);
     const token = localStorage.getItem('youtheal_token');
     const storedUser = localStorage.getItem('youtheal_user');
     if (!token) {
@@ -286,14 +289,15 @@ export default function DashboardPage() {
       </div>
 
       {/* Detail & Response Modal */}
-      {selectedReport && (
+      {mounted && selectedReport && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.4)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1000,
+            background: 'rgba(15, 23, 42, 0.52)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 2000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -398,7 +402,8 @@ export default function DashboardPage() {
               </button>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
         </>
       )}
