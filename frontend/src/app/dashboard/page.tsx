@@ -44,6 +44,8 @@ export default function DashboardPage() {
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<ReportSort>('latest');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
   const [reportPage, setReportPage] = useState(1);
   const [reportMeta, setReportMeta] = useState({ currentPage: 1, lastPage: 1, total: 0 });
@@ -169,6 +171,33 @@ export default function DashboardPage() {
       setReportMeta({ currentPage: 1, lastPage: 1, total: 0 });
     } finally {
       setLoading(false);
+    }
+  };
+
+  // PBI-01: ekspor CSV mengikuti filter aktif (tanpa halaman)
+  const handleExportCsv = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const params: Omit<DashboardReportFilters, 'page'> = {};
+      if (filterStatus !== 'all') params.status = filterStatus;
+      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (filterSource !== 'all') params.source = filterSource;
+      if (filterSeverity !== 'all') params.severity = filterSeverity;
+      if (sortOrder !== 'latest') params.sort = sortOrder;
+      const blob = await api.exportReportsCsv(params);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `laporan-youthheal-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Gagal mengekspor laporan. Coba lagi.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -657,6 +686,20 @@ export default function DashboardPage() {
             <option value="latest">Terbaru</option>
             <option value="priority">Prioritas darurat</option>
           </select>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleExportCsv}
+            disabled={exporting}
+            style={{ fontSize: '0.8rem', padding: '0.45rem 0.75rem' }}
+          >
+            {exporting ? 'Mengekspor...' : 'Ekspor CSV'}
+          </button>
+          {exportError && (
+            <span role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', alignSelf: 'center' }}>
+              {exportError}
+            </span>
+          )}
           <select
             className="form-input"
             aria-label="Filter kanal pelaporan"
