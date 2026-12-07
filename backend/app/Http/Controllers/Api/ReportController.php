@@ -189,6 +189,46 @@ class ReportController extends Controller
     }
 
     /**
+     * Ringkasan statistik laporan untuk kartu dashboard konselor (PBI-01).
+     * Memakai accessibleReports() sehingga angka tetap terbatas per role.
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $count = fn (string $column) => $this->accessibleReports($request)
+            ->selectRaw("{$column} as label, count(*) as total")
+            ->groupBy($column)
+            ->pluck('total', 'label');
+
+        $byStatus = $count('status');
+        $bySource = $count('source');
+        $bySeverity = $count('severity');
+
+        // 7 hari terakhir, termasuk hari ini.
+        $recent = $this->accessibleReports($request)
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->count();
+
+        return response()->json([
+            'total' => $this->accessibleReports($request)->count(),
+            'by_status' => [
+                'Pending' => (int) ($byStatus['Pending'] ?? 0),
+                'Investigating' => (int) ($byStatus['Investigating'] ?? 0),
+                'Ditanggapi' => (int) ($byStatus['Ditanggapi'] ?? 0),
+            ],
+            'by_source' => [
+                'public' => (int) ($bySource['public'] ?? 0),
+                'school' => (int) ($bySource['school'] ?? 0),
+            ],
+            'by_severity' => [
+                'Ringan' => (int) ($bySeverity['Ringan'] ?? 0),
+                'Sedang' => (int) ($bySeverity['Sedang'] ?? 0),
+                'Parah' => (int) ($bySeverity['Parah'] ?? 0),
+            ],
+            'last_7_days' => $recent,
+        ]);
+    }
+
+    /**
      * Detail laporan untuk konselor, termasuk riwayat tanggapan & memo internal (PBI-03).
      */
     public function show(Request $request, string $report): JsonResponse
