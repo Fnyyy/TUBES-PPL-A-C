@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
-import type { DashboardReportFilters, ReportSource } from '@/lib/api';
+import type { DashboardReportFilters, ReportSource, ReportSummary } from '@/lib/api';
 import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
@@ -26,6 +26,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<ReportSummary | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
@@ -71,6 +72,7 @@ export default function DashboardPage() {
       }
     }
     loadReports();
+    loadSummary();
     loadArticles();
     loadMoodStats(7);
   }, []);
@@ -110,6 +112,15 @@ export default function DashboardPage() {
       setMoodStats(null);
     } finally {
       setMoodLoading(false);
+    }
+  };
+
+  // PBI-01: ringkasan statistik; gagal memuat tidak mengganggu tabel laporan
+  const loadSummary = async () => {
+    try {
+      setSummary(await api.getReportSummary());
+    } catch {
+      setSummary(null);
     }
   };
 
@@ -261,6 +272,7 @@ export default function DashboardPage() {
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
       setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
       loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
+      loadSummary();
       refreshReportDetail(selectedReport.id);
     } catch (err) {
       setActionError(`Gagal memperbarui status: ${extractApiError(err)}`);
@@ -283,6 +295,7 @@ export default function DashboardPage() {
       );
       setReplyMessage('');
       loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
+      loadSummary();
       refreshReportDetail(selectedReport.id);
     } catch (err) {
       setActionError(`Gagal mengirim catatan: ${extractApiError(err)}`);
@@ -542,6 +555,30 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+
+      {/* PBI-01: Ringkasan statistik laporan */}
+      {summary && (
+        <div
+          data-testid="report-summary"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '1.5rem' }}
+        >
+          {[
+            { label: 'Total Laporan', value: summary.total },
+            { label: 'Pending', value: summary.by_status.Pending },
+            { label: 'Investigating', value: summary.by_status.Investigating },
+            { label: 'Ditanggapi', value: summary.by_status.Ditanggapi },
+            { label: 'Kanal Publik', value: summary.by_source.public },
+            { label: 'Kanal Sekolah', value: summary.by_source.school },
+            { label: 'Urgensi Parah', value: summary.by_severity.Parah },
+            { label: '7 Hari Terakhir', value: summary.last_7_days },
+          ].map((card) => (
+            <div key={card.label} className="card" style={{ padding: '0.9rem 1rem' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #6b7280)' }}>{card.label}</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 700 }}>{card.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Filter and Debounced Search Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
