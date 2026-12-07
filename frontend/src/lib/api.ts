@@ -159,6 +159,9 @@ export const api = {
   // Dashboard (Staff BK)
   getDashboardReports: (params?: DashboardReportFilters) =>
     request<PaginatedReports>("/dashboard/reports", { params }),
+  // PBI-01: ringkasan statistik laporan (terbatas sesuai role konselor)
+  getReportSummary: () =>
+    request<ReportSummary>("/dashboard/reports/summary", { cache: 'no-store' }),
   // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
   getReportDetail: (id: number) =>
     request<{ data: DashboardReport }>(`/reports/${id}`, { cache: 'no-store' }),
@@ -370,6 +373,15 @@ export type PaginatedReports = {
   last_page: number;
   per_page: number;
   total: number;
+};
+
+// PBI-01: ringkasan statistik laporan untuk kartu dashboard
+export type ReportSummary = {
+  total: number;
+  by_status: { Pending: number; Investigating: number; Ditanggapi: number };
+  by_source: { public: number; school: number };
+  by_severity: { Ringan: number; Sedang: number; Parah: number };
+  last_7_days: number;
 };
 
 // PBI-03: tanggapan untuk pelapor atau memo rujukan internal
