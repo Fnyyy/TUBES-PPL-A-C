@@ -20,6 +20,18 @@ import {
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
 
+const EMERGENCY_OVERDUE_MS = 24 * 60 * 60 * 1000;
+
+// PBI-01: laporan Parah yang belum selesai ditangani (Pending/Investigating)
+const isEmergency = (r: DashboardReport) =>
+  r.severity === 'Parah' && (r.status === 'Pending' || r.status === 'Investigating');
+
+// PBI-01: darurat yang masih Pending lebih dari 24 jam sejak dibuat
+const isEmergencyOverdue = (r: DashboardReport) =>
+  r.severity === 'Parah' &&
+  r.status === 'Pending' &&
+  Date.now() - new Date(r.created_at).getTime() > EMERGENCY_OVERDUE_MS;
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -583,6 +595,25 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* PBI-01: peringatan darurat Pending > 24 jam (berdasarkan laporan yang sedang dimuat) */}
+      {!loading && reports.some(isEmergencyOverdue) && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem',
+            padding: '0.85rem 1rem', borderRadius: '8px',
+            border: '1px solid #dc2626', background: 'rgba(220, 38, 38, 0.08)', color: '#b91c1c',
+            fontSize: '0.875rem',
+          }}
+        >
+          <AlertTriangleIcon size={18} />
+          <span>
+            <strong>{reports.filter(isEmergencyOverdue).length} laporan darurat</strong> masih Pending lebih dari 24 jam.
+            Segera tanggapi.
+          </span>
+        </div>
+      )}
+
       {/* Filter and Debounced Search Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -701,7 +732,13 @@ export default function DashboardPage() {
                 {reports.map((r) => {
                   const catName = typeof r.category === 'object' ? r.category.name : r.category;
                   return (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <tr
+                      key={r.id}
+                      style={{
+                        borderBottom: '1px solid var(--border)',
+                        ...(isEmergency(r) ? { background: 'rgba(220, 38, 38, 0.06)', boxShadow: 'inset 4px 0 0 #dc2626' } : {}),
+                      }}
+                    >
                       <td style={{ padding: '1rem 1.25rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
                         {r.tracking_code}
                       </td>
@@ -717,7 +754,17 @@ export default function DashboardPage() {
                       </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{catName}</td>
                       <td style={{ padding: '1rem 1.25rem' }}>
-                        <span className="badge badge-neutral">{r.severity === 'Parah' ? 'Darurat' : r.severity || 'Normal'}</span>
+                        {isEmergency(r) ? (
+                          <span
+                            className="badge"
+                            title="Laporan darurat yang belum selesai ditangani"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#b91c1c', background: 'rgba(220, 38, 38, 0.12)', fontWeight: 700 }}
+                          >
+                            <AlertTriangleIcon size={13} /> Darurat
+                          </span>
+                        ) : (
+                          <span className="badge badge-neutral">{r.severity === 'Parah' ? 'Darurat' : r.severity || 'Normal'}</span>
+                        )}
                       </td>
                       <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(r.status)}</td>
                       <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
