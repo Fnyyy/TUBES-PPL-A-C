@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse, Faq } from '@/lib/api';
-import type { DashboardReportFilters, ReportSource, ReportSummary } from '@/lib/api';
+import type { DashboardReportFilters, ReportSort, ReportSource, ReportSummary } from '@/lib/api';
 import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
@@ -47,6 +47,12 @@ export default function DashboardPage() {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterSource, setFilterSource] = useState<"all" | ReportSource>("all");
   const [filterSeverity, setFilterSeverity] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<ReportSort>('latest');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
   const [reportPage, setReportPage] = useState(1);
@@ -1369,7 +1375,6 @@ export default function DashboardPage() {
                 </table>
               </div>
             )}
-          </div>
 
             {/* PBI-01: kontrol pagination */}
             {!loading && reportMeta.total > 0 && (

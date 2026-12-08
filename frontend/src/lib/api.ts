@@ -1,7 +1,7 @@
 const API_BASE = "/api";
 
 type FetchOptions = RequestInit & {
-  params?: Record<string, string | undefined>;
+  params?: Record<string, string | number | boolean | undefined>;
 };
 
 export type ApiErrorBody = {
@@ -25,9 +25,9 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
   let url = `${API_BASE}${endpoint}`;
 
   if (params) {
-    const queryParams = Object.entries(params).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ''
-    );
+    const queryParams = Object.entries(params)
+      .filter((entry): entry is [string, string | number | boolean] => entry[1] !== undefined && entry[1] !== '')
+      .map(([k, v]): [string, string] => [k, String(v)]);
 
     const query = new URLSearchParams(queryParams).toString();
 
@@ -608,6 +608,61 @@ export const api = {
     }>(`/v1/peer-supporters/${id}`, {
       method: 'DELETE',
     }),
+
+  // ==========================================
+  // PBI-12: FAQ & KNOWLEDGE BASE
+  // ==========================================
+  getFaqs: (params?: { category?: string }) =>
+    request<{ message: string; data: Faq[] }>('/faqs', { params }),
+
+  getAdminFaqs: (params?: {
+    search?: string;
+    category?: string;
+    is_active?: number;
+    per_page?: number;
+    page?: number;
+  }) =>
+    request<{ message: string; data: PaginatedFaqs }>('/admin/faqs', {
+      params,
+      cache: 'no-store',
+    }),
+
+  createFaq: (data: FaqPayload) =>
+    request<{ message: string; data: Faq }>('/admin/faqs', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateFaq: (id: number, data: Partial<FaqPayload>) =>
+    request<{ message: string; data: Faq }>(`/admin/faqs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  deleteFaq: (id: number) =>
+    request<{ message: string }>(`/admin/faqs/${id}`, { method: 'DELETE' }),
+
+  // ==========================================
+  // PBI-11: TAG ARTIKEL DAN FAQ
+  // ==========================================
+  getAdminTags: () => request<{ data: Tag[] }>('/admin/tags'),
+
+  createTag: (data: { name: string }) =>
+    request<{ message: string; data: Tag }>('/admin/tags', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  updateTag: (id: number, data: { name: string }) =>
+    request<{ message: string; data: Tag }>(`/admin/tags/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deleteTag: (id: number) =>
+    request<{ message: string }>(`/admin/tags/${id}`, {
+      method: 'DELETE',
+    }),
 };
 
 export type TrackResult = {
@@ -645,6 +700,43 @@ export type DashboardReport = {
 };
 
 export type ReportSource = "public" | "school";
+
+export type ReportSort = "latest" | "priority";
+
+export type Faq = {
+  id: number;
+  question: string;
+  answer: string;
+  category: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FaqPayload = {
+  question: string;
+  answer: string;
+  category?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+};
+
+export type PaginatedFaqs = {
+  data: Faq[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+};
+
+export interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export type DashboardReportFilters = {
   status?: string;
