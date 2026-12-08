@@ -357,6 +357,7 @@ export type DashboardReport = {
 };
 
 export type ReportSource = 'public' | 'school';
+export type ReportSort = 'priority' | 'latest';
 
 export type DashboardReportFilters = {
   status?: string;
@@ -364,6 +365,8 @@ export type DashboardReportFilters = {
   source?: ReportSource;
   severity?: string;
   page?: number;
+  // PBI-01: 'priority' = darurat dulu, 'latest' = terbaru (default server)
+  sort?: ReportSort;
 };
 
 // PBI-01: bentuk respons paginate() Laravel untuk daftar laporan dashboard
