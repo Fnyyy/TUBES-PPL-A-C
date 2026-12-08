@@ -38,9 +38,9 @@ Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul
 
 | Method | Endpoint | Permission | Keterangan |
 |---|---|---|---|
-| `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity`. Urutan: `sort=latest` (default, terbaru dulu) atau `sort=priority` (lihat bawah). Nilai `sort` lain ditolak `422`. |
+| `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity`, `date_from` & `date_to` (`YYYY-MM-DD`, inklusif, `date_to >= date_from`). Urutan: `sort=latest` (default, terbaru dulu) atau `sort=priority` (lihat bawah). Nilai filter/urutan tidak valid ditolak `422`. |
 | `GET` | `/api/dashboard/reports/summary` | `reports.*.view` | Ringkasan statistik (terbatas sesuai role): `total`, `by_status` (Pending/Investigating/Ditanggapi), `by_source` (public/school), `by_severity` (Ringan/Sedang/Parah), `last_7_days` (7 hari terakhir termasuk hari ini) |
-| `GET` | `/api/dashboard/reports/export` | `reports.*.view` | Ekspor CSV (lihat bawah). Menerima filter `status`, `search`, `source`, `severity`, `sort` yang sama dengan daftar laporan; filter tidak valid ditolak `422`. |
+| `GET` | `/api/dashboard/reports/export` | `reports.*.view` | Ekspor CSV (lihat bawah). Menerima filter `status`, `search`, `source`, `severity`, `date_from`, `date_to`, `sort` yang sama dengan daftar laporan; filter tidak valid ditolak `422`. |
 | `GET` | `/api/reports/{id}` | `reports.*.view` | Detail + seluruh riwayat tanggapan (termasuk memo internal) |
 | `GET` | `/api/reports/{id}/evidence` | `reports.*.view` | File bukti (inline, `Cache-Control: no-store`) |
 | `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | `status`: `Pending` / `Investigating` / `Ditanggapi` |
@@ -112,7 +112,7 @@ Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database l
 | File | Cakupan |
 |---|---|
 | `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, afiliasi sekolah, daftar institusi |
-| `tests/Feature/ReportDashboardTest.php` | Filter, pagination, urutan prioritas darurat (`sort`), dan isolasi akses per role |
+| `tests/Feature/ReportDashboardTest.php` | Filter (status, pencarian, kanal, urgensi, rentang tanggal `date_from`/`date_to`), pagination, urutan prioritas darurat (`sort`), dan isolasi akses per role |
 | `tests/Feature/ReportSummaryTest.php` | Ringkasan statistik dashboard dan isolasi per role |
 | `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
 | `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |

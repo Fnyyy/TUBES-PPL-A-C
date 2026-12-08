@@ -405,6 +405,8 @@ export type DashboardReportFilters = {
   search?: string;
   source?: ReportSource;
   severity?: string;
+  date_from?: string;
+  date_to?: string;
   page?: number;
   // PBI-01: 'priority' = darurat dulu, 'latest' = terbaru (default server)
   sort?: ReportSort;

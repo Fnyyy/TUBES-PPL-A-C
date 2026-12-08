@@ -165,6 +165,9 @@ class ReportController extends Controller
             ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
             // Tingkat urgensi
             ->when($filters['severity'] ?? null, fn (Builder $q, string $severity) => $q->where('severity', $severity))
+            // Rentang tanggal pengiriman laporan (inklusif awal s.d. akhir hari)
+            ->when($filters['date_from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to))
             ->when($filters['search'] ?? null, function (Builder $q, string $search) {
                 // Cari berdasarkan kode tiket, pelaku, deskripsi, atau lokasi kejadian.
                 $q->where(function (Builder $inner) use ($search) {
@@ -192,6 +195,12 @@ class ReportController extends Controller
             'search' => 'nullable|string|max:100',
             'source' => 'nullable|in:public,school',
             'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $request->filled('date_from') ? 'after_or_equal:date_from' : null,
+            ])),
             'page' => 'nullable|integer|min:1',
             'sort' => 'nullable|in:priority,latest',
         ]);
@@ -217,6 +226,12 @@ class ReportController extends Controller
             'search' => 'nullable|string|max:100',
             'source' => 'nullable|in:public,school',
             'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $request->filled('date_from') ? 'after_or_equal:date_from' : null,
+            ])),
             'sort' => 'nullable|in:priority,latest',
         ]);
 

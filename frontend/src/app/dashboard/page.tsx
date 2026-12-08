@@ -44,6 +44,9 @@ export default function DashboardPage() {
   const [filterSeverity, setFilterSeverity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<ReportSort>('latest');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
@@ -146,15 +149,24 @@ export default function DashboardPage() {
     severityFilter = filterSeverity,
     page = 1, // setiap perubahan filter/pencarian kembali ke halaman 1
     sort = sortOrder,
+    fromDate = dateFrom,
+    toDate = dateTo,
   ) => {
+    if (fromDate && toDate && toDate < fromDate) {
+      setDateRangeError('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+      return;
+    }
+    setDateRangeError(null);
     setLoading(true);
     try {
       const params: DashboardReportFilters = {};
       if (status !== 'all') params.status = status;
       if (query.trim()) params.search = query.trim();
-      // PBI-01: filter kanal pelaporan & urgensi
+      // PBI-01: filter kanal pelaporan, urgensi, dan rentang tanggal lapor
       if (sourceFilter !== 'all') params.source = sourceFilter;
       if (severityFilter !== 'all') params.severity = severityFilter;
+      if (fromDate) params.date_from = fromDate;
+      if (toDate) params.date_to = toDate;
       if (page > 1) params.page = page;
       if (sort !== 'latest') params.sort = sort;
       const res = await api.getDashboardReports(params);
@@ -176,6 +188,10 @@ export default function DashboardPage() {
 
   // PBI-01: ekspor CSV mengikuti filter aktif (tanpa halaman)
   const handleExportCsv = async () => {
+    if (dateFrom && dateTo && dateTo < dateFrom) {
+      setExportError('Rentang tanggal tidak valid.');
+      return;
+    }
     setExporting(true);
     setExportError(null);
     try {
@@ -184,6 +200,8 @@ export default function DashboardPage() {
       if (searchQuery.trim()) params.search = searchQuery.trim();
       if (filterSource !== 'all') params.source = filterSource;
       if (filterSeverity !== 'all') params.severity = filterSeverity;
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
       if (sortOrder !== 'latest') params.sort = sortOrder;
       const blob = await api.exportReportsCsv(params);
       const url = URL.createObjectURL(blob);
@@ -730,6 +748,51 @@ export default function DashboardPage() {
             <option value="Sedang">Sedang</option>
             <option value="Parah">Darurat</option>
           </select>
+          <input
+            type="date"
+            className="form-input"
+            aria-label="Dari tanggal lapor"
+            title="Dari tanggal lapor"
+            value={dateFrom}
+            onChange={(e) => {
+              const nextFrom = e.target.value;
+              setDateFrom(nextFrom);
+              loadReports(searchQuery, filterStatus, filterSource, filterSeverity, 1, sortOrder, nextFrom, dateTo);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.4rem 0.65rem' }}
+          />
+          <input
+            type="date"
+            className="form-input"
+            aria-label="Sampai tanggal lapor"
+            title="Sampai tanggal lapor"
+            value={dateTo}
+            onChange={(e) => {
+              const nextTo = e.target.value;
+              setDateTo(nextTo);
+              loadReports(searchQuery, filterStatus, filterSource, filterSeverity, 1, sortOrder, dateFrom, nextTo);
+            }}
+            style={{ width: 'auto', fontSize: '0.8rem', padding: '0.4rem 0.65rem' }}
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setDateFrom('');
+                setDateTo('');
+                loadReports(searchQuery, filterStatus, filterSource, filterSeverity, 1, sortOrder, '', '');
+              }}
+              style={{ fontSize: '0.8rem', padding: '0.45rem 0.7rem' }}
+            >
+              Reset Tanggal
+            </button>
+          )}
+          {dateRangeError && (
+            <span role="alert" style={{ color: '#dc2626', fontSize: '0.8rem', alignSelf: 'center' }}>
+              {dateRangeError}
+            </span>
+          )}
         </div>
 
         <div style={{ minWidth: '260px' }}>
