@@ -45,6 +45,22 @@ Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul
 | `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | `status`: `Pending` / `Investigating` / `Ditanggapi` |
 | `POST` | `/api/reports/{id}/respond` | `reports.*.manage` | `message`, `is_internal` (opsional). Tanggapan non-internal pertama mengubah `Pending` menjadi `Investigating`. |
 
+### Pengelolaan institusi mitra (Super Admin)
+
+Semua endpoint di bawah memakai `auth:sanctum` + permission `institutions.manage` (hanya `super_admin`). Role lain mendapat `403`.
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/api/v1/institutions` | Semua institusi **termasuk nonaktif**, beserta `reports_count`. Query: `search` (nama/kode), `is_active` (`1`/`0`). |
+| `POST` | `/api/v1/institutions` | Tambah institusi. `name` wajib, `code` wajib dan unik, `institution_type` wajib (`school`/`university`/`other`), `address` opsional. |
+| `PUT` | `/api/v1/institutions/{id}` | Ubah sebagian atau seluruh field; `is_active` dapat dikirim untuk mengaktifkan kembali. |
+| `PATCH` | `/api/v1/institutions/{id}/deactivate` | Nonaktifkan (soft). Idempoten. |
+
+Aturan:
+- `code` otomatis diubah menjadi **huruf besar** dan dipangkas spasinya sebelum validasi, sehingga keunikan tidak peka huruf besar/kecil.
+- Menonaktifkan hanya mengubah `is_active=false`; data institusi, pengguna, dan laporan lama tetap utuh. Institusi nonaktif hilang dari `GET /api/institutions` (publik) sehingga tidak dapat dipilih untuk laporan baru.
+- Aksi dicatat ke log aktivitas: `institution_created`, `institution_updated` (hanya jika ada nilai yang berubah, memuat nilai lama/baru), `institution_deactivated`.
+
 #### Prioritas laporan darurat (`sort=priority`)
 
 Urutan: urgensi **Parah > Sedang > Ringan > tanpa urgensi**, lalu laporan **Pending** lebih dulu daripada yang sudah ditangani, lalu yang terbaru. Memakai `CASE` standar SQL sehingga jalan di SQLite dan PostgreSQL. Filter, pagination, dan batas akses role tetap berlaku.
@@ -77,3 +93,4 @@ Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database l
 | `tests/Feature/ReportSummaryTest.php` | Ringkasan statistik dashboard dan isolasi per role |
 | `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
 | `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |
+| `tests/Feature/InstitutionManagementTest.php` | CRUD institusi, validasi kode unik/tipe, `403` tanpa permission, nonaktif soft, dan hilang dari daftar publik |
