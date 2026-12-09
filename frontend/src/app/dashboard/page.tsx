@@ -115,6 +115,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    const token = localStorage.getItem("youtheal_token");
+    if (!token) return;
+
     const fetchFaqOverview = async () => {
       setFaqsLoading(true);
       setFaqsError(false);
@@ -127,12 +130,23 @@ export default function DashboardPage() {
           api.getAdminFaqs({ is_active: 1, per_page: 1 }),
         ]);
 
-        setFaqs(latest.data.data);
-        setTotalFaqs(latest.data.total);
-        setActiveFaqs(active.data.total);
-      } catch (err) {
-        console.error("Gagal memuat overview FAQ:", err);
-        setFaqsError(true);
+        setFaqs(latest.data?.data || []);
+        setTotalFaqs(latest.data?.total ?? 0);
+        setActiveFaqs(active.data?.total ?? 0);
+      } catch {
+        // Fallback ke endpoint publik /faqs bila login sebagai staf/konselor non-admin (403)
+        try {
+          const pub = await api.getFaqs();
+          const list = (pub.data || []).map((f) => ({
+            ...f,
+            is_active: f.is_active ?? true,
+          }));
+          setFaqs(list.slice(0, 4));
+          setTotalFaqs(list.length);
+          setActiveFaqs(list.length);
+        } catch {
+          setFaqsError(true);
+        }
       } finally {
         setFaqsLoading(false);
       }
@@ -539,6 +553,22 @@ export default function DashboardPage() {
             style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
             Kelola Artikel
+          </Link>
+          {/* PBI-12: Kelola FAQ */}
+          <Link
+            href="/dashboard/faq"
+            className="btn btn-secondary"
+            style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
+          >
+            FAQ
+          </Link>
+          {/* PBI-11: Manajemen Tag Artikel dan FAQ */}
+          <Link
+            href="/dashboard/tag-artikel-faq"
+            className="btn btn-secondary"
+            style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
+          >
+            Kelola Tag
           </Link>
           {/* PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas */}
           <Link
@@ -1508,6 +1538,149 @@ export default function DashboardPage() {
                       style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}
                     >
                       {new Date(article.created_at).toLocaleDateString("id-ID")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Overview FAQ */}
+          <div style={{ marginTop: "2.5rem" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "1rem",
+                marginBottom: "1rem",
+              }}
+            >
+              <div>
+                <h2 style={{ fontSize: "1.25rem", fontWeight: 800, margin: 0 }}>
+                  FAQ
+                </h2>
+                {!faqsLoading && !faqsError && (
+                  <p
+                    style={{
+                      color: "var(--text-muted)",
+                      fontSize: "0.85rem",
+                      margin: 0,
+                    }}
+                  >
+                    Total {totalFaqs} FAQ &middot; {activeFaqs} aktif &middot;{" "}
+                    {Math.max(0, totalFaqs - activeFaqs)} nonaktif
+                  </p>
+                )}
+              </div>
+
+              <Link
+                href="/dashboard/faq"
+                className="btn btn-secondary"
+                style={{ fontSize: "0.8rem" }}
+              >
+                Kelola FAQ &rarr;
+              </Link>
+            </div>
+
+            {faqsLoading || faqsError || faqs.length === 0 ? (
+              <div
+                className="card"
+                style={{
+                  padding: "2.5rem",
+                  textAlign: "center",
+                  color: "var(--text-muted)",
+                }}
+              >
+                {faqsLoading
+                  ? "Memuat FAQ..."
+                  : faqsError
+                    ? "Gagal memuat FAQ."
+                    : "Belum ada FAQ."}
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+                  gap: "1rem",
+                }}
+              >
+                {faqs.map((faq) => (
+                  <div
+                    key={faq.id}
+                    className="card"
+                    style={{
+                      padding: "1.25rem",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.5rem",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "0.5rem",
+                      }}
+                    >
+                      <FileTextIcon
+                        size={20}
+                        style={{ color: "var(--primary)" }}
+                      />
+                      <span
+                        style={{
+                          padding: "0.2rem 0.6rem",
+                          borderRadius: "999px",
+                          fontSize: "0.7rem",
+                          fontWeight: 600,
+                          background: faq.is_active
+                            ? "var(--success-subtle)"
+                            : "var(--bg-elevated)",
+                          color: faq.is_active
+                            ? "var(--success)"
+                            : "var(--text-muted)",
+                        }}
+                      >
+                        {faq.is_active ? "Aktif" : "Nonaktif"}
+                      </span>
+                    </div>
+
+                    <h3
+                      style={{
+                        fontSize: "0.95rem",
+                        fontWeight: 700,
+                        margin: 0,
+                      }}
+                    >
+                      {faq.question}
+                    </h3>
+
+                    <p
+                      style={{
+                        fontSize: "0.8rem",
+                        color: "var(--text-muted)",
+                        margin: 0,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 3,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {faq.answer}
+                    </p>
+
+                    <span
+                      style={{
+                        fontSize: "0.75rem",
+                        color: "var(--text-dim)",
+                        marginTop: "auto",
+                      }}
+                    >
+                      {faq.category || "Tanpa kategori"} &middot; #
+                      {faq.sort_order}
                     </span>
                   </div>
                 ))}

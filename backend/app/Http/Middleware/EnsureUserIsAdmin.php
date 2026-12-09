@@ -10,7 +10,8 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->user() || $request->user()->role !== 'admin') {
+        $user = $request->user();
+        if (!$user || ($user->role !== 'admin' && !$user->hasRole('super_admin'))) {
             return response()->json([
                 'message' => 'Akses ditolak. Fitur ini hanya tersedia untuk admin.',
             ], 403);
