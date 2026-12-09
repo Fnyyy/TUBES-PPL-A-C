@@ -42,6 +42,7 @@ Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
 Route::get('/tags', [TagController::class, 'publicIndex']);
+Route::get('/faqs', [FaqController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
