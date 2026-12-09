@@ -88,6 +88,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/v1/counselors/{id}/availability', [CounselorController::class, 'updateAvailability']);
     });
 
+    // Manajemen institusi mitra (CRUD, nonaktif secara soft).
+    Route::middleware('permission:institutions.manage')->group(function () {
+        Route::get('/v1/institutions', [InstitutionController::class, 'index']);
+        Route::post('/v1/institutions', [InstitutionController::class, 'store']);
+        Route::put('/v1/institutions/{id}', [InstitutionController::class, 'update']);
+        Route::patch('/v1/institutions/{id}/deactivate', [InstitutionController::class, 'deactivate']);
+    });
+
     // PBI-08: Manajemen Role dan Hak Akses
     // Hanya pengguna dengan permission roles.manage yang dapat mengakses.
     Route::middleware('permission:roles.manage')->group(function () {
