@@ -15,7 +15,7 @@ export default function FaqSection() {
     api
       .getFaqs()
       .then((res) => {
-        setFaqs(res.data);
+        setFaqs(Array.isArray(res?.data) ? res.data : []);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
@@ -120,9 +120,9 @@ export default function FaqSection() {
                         width: "100%",
                         padding: 0,
                         display: "flex",
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: "1rem",
+                        flexDirection: "column",
+                        alignItems: "flex-start",
+                        gap: "0.55rem",
                         background: "transparent",
                         border: "none",
                         cursor: "pointer",

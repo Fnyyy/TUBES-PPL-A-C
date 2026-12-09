@@ -177,5 +177,8 @@ class DatabaseSeeder extends Seeder
                 $rek
             );
         }
+
+        // Default FAQ & Knowledge Base (PBI 12)
+        $this->call(FaqSeeder::class);
     }
 }
