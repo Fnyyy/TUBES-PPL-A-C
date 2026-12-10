@@ -136,4 +136,24 @@ class ReportSubmissionTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Aktif');
     }
+
+    public function test_inactive_category_is_rejected(): void
+    {
+        $inactive = Category::create(['name' => 'Kategori Lama', 'is_active' => false]);
+
+        $this->postJson('/api/reports', $this->payload(['category_id' => $inactive->id]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('category_id');
+
+        $this->assertDatabaseCount('reports', 0);
+    }
+
+    public function test_track_endpoint_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->getJson('/api/reports/track/ZZZZZZ')->assertNotFound();
+        }
+
+        $this->getJson('/api/reports/track/ZZZZZZ')->assertStatus(429);
+    }
 }

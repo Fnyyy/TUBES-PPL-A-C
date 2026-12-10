@@ -30,8 +30,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
 Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
-Route::post('/reports', [ReportController::class, 'store']);
-Route::get('/reports/track/{code}', [ReportController::class, 'track']);
+// Throttle membatasi spam laporan dan penebakan kode tiket 6 karakter.
+Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:20,1');
+Route::get('/reports/track/{code}', [ReportController::class, 'track'])->middleware('throttle:30,1');
 Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
@@ -78,12 +79,15 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PBI-02: lihat bukti laporan secara aman
     Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
+        ->whereNumber('report')
         ->middleware('permission:reports.public.view,reports.school.view');
 
     Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus'])
+        ->whereNumber('report')
         ->middleware('permission:reports.public.manage,reports.school.manage');
 
     Route::post('/reports/{report}/respond', [ReportController::class, 'respond'])
+        ->whereNumber('report')
         ->middleware('permission:reports.public.manage,reports.school.manage');
 
     // PBI-20: CRUD Testimoni / Cerita Keberhasilan (Staff)

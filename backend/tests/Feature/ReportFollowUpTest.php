@@ -145,4 +145,13 @@ class ReportFollowUpTest extends TestCase
             ->assertOk()
             ->assertJsonPath('report.tracking_code', $report->tracking_code);
     }
+
+    public function test_non_numeric_report_id_returns_404_on_all_counselor_actions(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+
+        $this->getJson('/api/reports/abc/evidence')->assertNotFound();
+        $this->putJson('/api/reports/abc/status', ['status' => 'Pending'])->assertNotFound();
+        $this->postJson('/api/reports/abc/respond', ['message' => 'Halo'])->assertNotFound();
+    }
 }

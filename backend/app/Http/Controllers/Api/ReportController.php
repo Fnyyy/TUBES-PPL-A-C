@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -46,7 +47,8 @@ class ReportController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id',
+            // Kategori yang dinonaktifkan admin tidak boleh dipakai laporan baru.
+            'category_id' => ['required', Rule::exists('categories', 'id')->where('is_active', true)],
             'source' => 'sometimes|in:public,school',
             'institution_id' => 'nullable|exists:institutions,id',
             'severity' => 'nullable|in:Ringan,Sedang,Parah',
@@ -145,7 +147,7 @@ class ReportController extends Controller
                 // ISO 8601 agar dapat diparse konsisten di semua browser; format tampilan diatur frontend.
                 'created_at' => $report->created_at->toIso8601String(),
                 'responses' => $report->responses->map(fn ($r) => [
-                    'staff' => $r->user->name,
+                    'staff' => $r->user?->name ?? 'Konselor YouthHeal',
                     'message' => $r->message,
                     'created_at' => $r->created_at->toIso8601String(),
                 ]),
