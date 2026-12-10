@@ -61,6 +61,17 @@ Aturan:
 - Menonaktifkan hanya mengubah `is_active=false`; data institusi, pengguna, dan laporan lama tetap utuh. Institusi nonaktif hilang dari `GET /api/institutions` (publik) sehingga tidak dapat dipilih untuk laporan baru.
 - Aksi dicatat ke log aktivitas: `institution_created`, `institution_updated` (hanya jika ada nilai yang berubah, memuat nilai lama/baru), `institution_deactivated`.
 
+### Halaman kelola institusi (`/dashboard/institutions`)
+
+Halaman frontend untuk endpoint `/api/v1/institutions`, dibuka lewat tautan **Institusi Mitra** di header `/dashboard` (di samping **Manajemen Akun**).
+
+- Tabel: nama (beserta alamat), kode, tipe (Sekolah / Perguruan Tinggi / Lainnya), dan status Aktif/Nonaktif.
+- Pencarian nama/kode dengan debounce 400 ms (parameter `search`).
+- Form tambah dan edit dengan validasi klien (nama dan kode wajib, tipe valid, batas panjang). Kode diubah ke huruf besar sebelum dikirim. Galat dari server (mis. kode sudah dipakai) ditampilkan lewat `extractApiError`.
+- **Nonaktifkan** meminta konfirmasi lebih dulu; data dan laporan lama tetap tersimpan.
+- Tanpa token, atau token ditolak (`401`), pengguna dialihkan ke `/login`. Respons `403` menampilkan pesan bahwa fitur hanya untuk Super Admin.
+- Fungsi klien di `frontend/src/lib/api.ts`: `getManagedInstitutions`, `createInstitution`, `updateInstitution`, `deactivateInstitution`; tipe `ManagedInstitution`, `InstitutionPayload`, `InstitutionType`.
+
 #### Prioritas laporan darurat (`sort=priority`)
 
 Urutan: urgensi **Parah > Sedang > Ringan > tanpa urgensi**, lalu laporan **Pending** lebih dulu daripada yang sudah ditangani, lalu yang terbaru. Memakai `CASE` standar SQL sehingga jalan di SQLite dan PostgreSQL. Filter, pagination, dan batas akses role tetap berlaku.
