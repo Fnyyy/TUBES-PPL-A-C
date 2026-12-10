@@ -376,6 +376,13 @@ export default function DashboardPage() {
             Manajemen Akun
           </Link>
           <Link
+            href="/dashboard/institutions"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Institusi Mitra
+          </Link>
+          <Link
             href="/dashboard/roles"
             className="btn btn-secondary"
             style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
