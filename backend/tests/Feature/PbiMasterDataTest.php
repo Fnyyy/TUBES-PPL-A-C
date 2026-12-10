@@ -40,10 +40,9 @@ class PbiMasterDataTest extends TestCase
         ]);
 
         EmergencyContact::create([
-            'name' => 'Call Center 112',
+            'institution_name' => 'Call Center 112',
             'phone_number' => '112',
-            'service_type' => 'Darurat Umum',
-            'operating_hours' => '24 Jam',
+            'operational_hours' => '24 Jam',
             'description' => 'Layanan darurat nasional',
             'is_active' => true,
         ]);
@@ -122,10 +121,9 @@ class PbiMasterDataTest extends TestCase
         $this->actingAsAdmin();
 
         $createRes = $this->postJson('/api/admin/emergency-contacts', [
-            'name' => 'SAPA 129',
+            'institution_name' => 'SAPA 129',
             'phone_number' => '081234567890',
-            'service_type' => 'Perlindungan Anak',
-            'operating_hours' => '24 Jam',
+            'operational_hours' => '24 Jam',
             'description' => 'Pendampingan korban kekerasan',
             'is_active' => true,
         ]);
@@ -137,9 +135,9 @@ class PbiMasterDataTest extends TestCase
         $id = $createRes->json('data.id');
 
         $this->putJson("/api/admin/emergency-contacts/{$id}", [
-            'operating_hours' => 'Senin - Jumat (08.00 - 17.00 WIB)',
+            'operational_hours' => 'Senin - Jumat (08.00 - 17.00 WIB)',
         ])->assertStatus(200)
-            ->assertJsonPath('data.operating_hours', 'Senin - Jumat (08.00 - 17.00 WIB)');
+            ->assertJsonPath('data.operational_hours', 'Senin - Jumat (08.00 - 17.00 WIB)');
 
         $this->deleteJson("/api/admin/emergency-contacts/{$id}")
             ->assertStatus(200)
