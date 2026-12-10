@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link'; // [PBI-16 CREATE]
-import { api, DashboardReport, User, MoodStatsResponse } from '@/lib/api';
+import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
   ShieldCheckIcon,
@@ -13,12 +13,15 @@ import {
   AlertTriangleIcon,
   CheckIcon,
   FileTextIcon,
-  ActivityIcon, // [PBI-16 READ]
+  MegaphoneIcon,
+  ActivityIcon,
 } from '@/components/Icons';
+import AnnouncementManager from '@/components/AnnouncementManager';
 
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -40,6 +43,12 @@ export default function DashboardPage() {
   const [replyLoading, setReplyLoading] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
+  // Overview artikel
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [totalArticles, setTotalArticles] = useState(0);
+  const [articlesLoading, setArticlesLoading] = useState(true);
+  const [articlesError, setArticlesError] = useState(false);
+
   useEffect(() => {
     const token = localStorage.getItem('youtheal_token');
     const storedUser = localStorage.getItem('youtheal_user');
@@ -55,6 +64,7 @@ export default function DashboardPage() {
       }
     }
     loadReports();
+    loadArticles();
     loadMoodStats(7);
   }, []);
 
@@ -109,6 +119,20 @@ export default function DashboardPage() {
       setReports([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadArticles = async () => {
+    setArticlesLoading(true);
+    setArticlesError(false);
+    try {
+      const res = await api.getArticles();
+      setArticles(res.data || []);
+      setTotalArticles(res.total || 0);
+    } catch {
+      setArticlesError(true);
+    } finally {
+      setArticlesLoading(false);
     }
   };
 
@@ -185,14 +209,30 @@ export default function DashboardPage() {
   return (
     <div className="container" style={{ padding: '7rem 1.5rem 5rem' }}>
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1.25rem' }}>
         <div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0 }}>Portal Konselor BK</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
             Masuk sebagai: <strong>{user?.name || user?.email || 'Staf Konseling'}</strong> ({user?.role || 'Staff'})
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link
+            href="/dashboard/hasil-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <ActivityIcon size={15} />
+            Statistik Kuis
+          </Link>
+          <Link
+            href="/dashboard/soal-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <FileTextIcon size={15} />
+            Kelola Soal Kuis
+          </Link>
           {/* [PBI-16 CREATE] Akses ke form tambah opsi mood bagi admin/staff */}
           <Link
             href="/dashboard/mood"
@@ -212,6 +252,34 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Section Navigation Tabs */}
+      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.75rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`btn ${activeTab === 'reports' ? 'btn-primary' : 'btn-secondary'}`}
+          style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+        >
+          <FileTextIcon size={16} />
+          Laporan Siswa
+        </button>
+        {user?.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('announcements')}
+            className={`btn ${activeTab === 'announcements' ? 'btn-primary' : 'btn-secondary'}`}
+            style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+          >
+            <MegaphoneIcon size={16} />
+            Pengumuman &amp; Mitra
+          </button>
+        )}
+      </div>
+
+      {activeTab === 'announcements' && user?.role === 'admin' ? (
+        <AnnouncementManager />
+      ) : (
+        <>
       {/* [PBI-16 READ] Widget Statistik Agregat Kondisi Emosional Siswa (Mood Tracker) */}
       <div style={{ padding: '1.5rem', marginBottom: '2.5rem', background: '#ffffff', borderRadius: 'var(--radius)', border: '1px solid var(--border)', boxShadow: 'var(--shadow-sm)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem' }}>
@@ -457,6 +525,41 @@ export default function DashboardPage() {
         )}
       </div>
 
+      {/* Overview Artikel Edukasi */}
+      <div style={{ marginTop: '2.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Artikel Edukasi</h2>
+            {!articlesLoading && !articlesError && (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>Total {totalArticles} artikel</p>
+            )}
+          </div>
+
+          <Link href="/dashboard/artikel" className="btn btn-secondary" style={{ fontSize: '0.8rem' }}>
+            Kelola Artikel &rarr;
+          </Link>
+        </div>
+
+        {articlesLoading || articlesError || articles.length === 0 ? (
+          <div className="card" style={{ padding: '2.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            {articlesLoading ? 'Memuat artikel...' : articlesError ? 'Gagal memuat artikel.' : 'Belum ada artikel edukasi.'}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+            {articles.map((article) => (
+              <div key={article.id} className="card" style={{ padding: '1.25rem' }}>
+                <FileTextIcon size={20} style={{ color: 'var(--primary)' }} />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0.5rem 0' }}>{article.title}</h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{article.excerpt}</p>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                  {new Date(article.created_at).toLocaleDateString('id-ID')}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Detail & Response Modal */}
       {selectedReport && (
         <div
@@ -571,6 +674,8 @@ export default function DashboardPage() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

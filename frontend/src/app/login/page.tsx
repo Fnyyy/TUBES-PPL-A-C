@@ -24,13 +24,18 @@ export default function LoginPage() {
       localStorage.setItem('youtheal_token', res.token);
       localStorage.setItem('youtheal_user', JSON.stringify(res.user));
       router.push('/dashboard');
-    } catch (err: any) {
-      if (err?.status === 500) {
-        setError(err?.data?.message || 'Server Error (500): Koneksi database gagal. Pastikan database MySQL di Laragon sudah aktif dan terminal Laravel telah direstart.');
-      } else if (!err?.status || err?.status === 504 || err?.status === 502) {
+    } catch (err: unknown) {
+      const apiErr = err as { status?: number; data?: { message?: string; errors?: Record<string, string[]> } };
+      if (apiErr?.status === 500) {
+        setError(apiErr?.data?.message || 'Server Error (500): Koneksi database gagal. Pastikan database MySQL di Laragon sudah aktif dan terminal Laravel telah direstart.');
+      } else if (!apiErr?.status || apiErr?.status === 504 || apiErr?.status === 502) {
         setError('Gagal terhubung ke backend API. Pastikan "php artisan serve" sedang aktif di terminal.');
       } else {
-        setError(err?.data?.message || err?.data?.errors?.email?.[0] || 'Email atau password salah. Pastikan kredensial sesuai.');
+        const errorMessage =
+          apiErr?.data?.message ||
+          (apiErr?.data?.errors ? Object.values(apiErr.data.errors).flat()[0] : null) ||
+          'Email atau password salah. Pastikan kredensial sesuai.';
+        setError(errorMessage);
       }
     } finally {
       setLoading(false);
@@ -45,7 +50,7 @@ export default function LoginPage() {
         </div>
         <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.4rem' }}>
           <span className="text-mask-wrapper">
-            <span className="text-mask-reveal delay-100">Portal Konselor </span>
+            <span className="text-mask-reveal delay-100">Portal Konselor</span>{' '}
             <span className="text-mask-reveal delay-200 text-mask-shimmer" style={{ fontWeight: 800 }}>
               BK
             </span>
