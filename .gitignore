@@ -26,3 +26,5 @@
 
 # Temporary
 powershell.cmd
+# TypeScript build information
+frontend/tsconfig.tsbuildinfo
