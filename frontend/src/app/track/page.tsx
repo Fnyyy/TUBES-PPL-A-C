@@ -94,7 +94,7 @@ function TrackContent() {
         </div>
         <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>
           <span className="text-mask-wrapper">
-            <span className="text-mask-reveal delay-100">Lacak Perkembangan </span>
+            <span className="text-mask-reveal delay-100">Lacak Perkembangan</span>{' '}
             <span className="text-mask-reveal delay-200 text-mask-shimmer" style={{ fontWeight: 800 }}>
               Laporan
             </span>

@@ -563,6 +563,12 @@ a {
   display: inline-block;
 }
 
+.text-mask-reveal.text-mask-shimmer {
+  animation:
+    textMaskUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    textMaskShimmer 5s ease-in-out infinite;
+}
+
 @keyframes textMaskShimmer {
   0%, 100% {
     background-position: 0% 50%;
