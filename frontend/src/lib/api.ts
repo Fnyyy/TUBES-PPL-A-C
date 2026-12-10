@@ -98,7 +98,8 @@ export type ArticlePayload = {
 
 export const api = {
   // Public
-  getCategories: () => request<{ id: number; name: string }[]>("/categories"),
+  getCategories: () =>
+    request<{ data: { id: number; name: string; is_active?: boolean }[] }>("/categories"),
 
   // [PBI-16 CREATE] Mood: ambil opsi aktif dari DB (dibutuhkan agar mood picker dinamis)
   getMoodOptions: () => request<MoodOption[]>("/mood-options"),

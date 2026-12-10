@@ -96,7 +96,9 @@ export default function ReportPage() {
   useEffect(() => {
     api
       .getCategories()
-      .then((rows) => {
+      .then((res) => {
+        // Endpoint membungkus daftar dalam `data`; kategori nonaktif tidak boleh dipilih.
+        const rows = (res.data ?? []).filter((c) => c.is_active !== false);
         if (rows.length === 0) return;
         const mapped = rows.map((c) => ({ id: String(c.id), name: c.name }));
         setCategories(mapped);
