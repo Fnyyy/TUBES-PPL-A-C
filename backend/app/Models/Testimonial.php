@@ -16,12 +16,14 @@ class Testimonial extends Model
         'author_alias',
         'content',
         'published_at',
+        'publish_at',
         'featured',
         'is_draft',
     ];
 
     protected $casts = [
         'published_at' => 'date:Y-m-d',
+        'publish_at' => 'immutable_datetime',
         'featured' => 'boolean',
         'is_draft' => 'boolean',
     ];
@@ -34,7 +36,15 @@ class Testimonial extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('is_draft', false)
-            ->whereDate('published_at', '<=', now()->toDateString());
+            ->where(function (Builder $query) {
+                $query->where(function (Builder $query) {
+                    $query->whereNotNull('publish_at')
+                        ->where('publish_at', '<=', now());
+                })->orWhere(function (Builder $query) {
+                    $query->whereNull('publish_at')
+                        ->whereDate('published_at', '<=', now()->toDateString());
+                });
+            });
     }
 
     public function getComputedStatusAttribute(): string
@@ -43,9 +53,8 @@ class Testimonial extends Model
             return 'draft';
         }
 
-        $today = now()->startOfDay();
-        $publishedDate = $this->published_at->copy()->startOfDay();
+        $publishedDate = $this->publish_at ?? $this->published_at->copy()->startOfDay();
 
-        return $today->lt($publishedDate) ? 'scheduled' : 'published';
+        return now()->lt($publishedDate) ? 'scheduled' : 'published';
     }
 }

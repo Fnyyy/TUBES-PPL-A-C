@@ -20,12 +20,31 @@ function todayISO(): string {
   return new Date(now.getTime() - offset).toISOString().split('T')[0];
 }
 
-function formatDateID(dateStr: string): string {
-  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('id-ID', {
+function localDateTimeNow(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toLocalDateTimeInput(value?: string | null, fallbackDate?: string): string {
+  const date = value ? new Date(value) : new Date(`${fallbackDate || todayISO()}T00:00:00`);
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function formatDateTimeID(value?: string | null, fallbackDate?: string): string {
+  const date = value ? new Date(value) : new Date(`${fallbackDate || todayISO()}T00:00:00`);
+  return date.toLocaleString('id-ID', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
+}
+
+function isFuturePublication(dateTime: string): boolean {
+  return new Date(dateTime).getTime() > Date.now();
 }
 
 export default function TestimonialManager() {
@@ -40,7 +59,7 @@ export default function TestimonialManager() {
   const [editingItem, setEditingItem] = useState<Testimonial | null>(null);
   const [authorAlias, setAuthorAlias] = useState('');
   const [content, setContent] = useState('');
-  const [publishedAt, setPublishedAt] = useState(todayISO());
+  const [publishAt, setPublishAt] = useState(localDateTimeNow());
   const [featured, setFeatured] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -82,7 +101,7 @@ export default function TestimonialManager() {
     setEditingItem(null);
     setAuthorAlias('');
     setContent('');
-    setPublishedAt(todayISO());
+    setPublishAt(localDateTimeNow());
     setFeatured(false);
     setFormError(null);
     setFormOpen(true);
@@ -92,7 +111,7 @@ export default function TestimonialManager() {
     setEditingItem(item);
     setAuthorAlias(item.author_alias);
     setContent(item.content);
-    setPublishedAt(item.published_at);
+    setPublishAt(toLocalDateTimeInput(item.publish_at, item.published_at));
     setFeatured(item.featured);
     setFormError(null);
     setFormOpen(true);
@@ -111,7 +130,8 @@ export default function TestimonialManager() {
     const payload: TestimonialPayload = {
       author_alias: authorAlias.trim(),
       content: content.trim(),
-      published_at: publishedAt,
+      published_at: publishAt.slice(0, 10),
+      publish_at: new Date(publishAt).toISOString(),
       featured,
       is_draft: isDraft,
     };
@@ -176,7 +196,7 @@ export default function TestimonialManager() {
       return <span className="badge badge-investigating">Draf</span>;
     }
     if (status === 'scheduled') {
-      return <span className="badge badge-investigating">Belum Publish</span>;
+      return <span className="badge badge-investigating">Terjadwal</span>;
     }
     return <span className="badge badge-ditanggapi">Tayang</span>;
   };
@@ -308,7 +328,7 @@ export default function TestimonialManager() {
                     Cerita Anonim
                   </th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                    Tanggal Publikasi
+                    Jadwal Publikasi
                   </th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                     Status
@@ -343,7 +363,7 @@ export default function TestimonialManager() {
                     <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <CalendarIcon size={14} style={{ color: 'var(--primary)' }} />
-                        <span>{formatDateID(item.published_at)}</span>
+                        <span>{formatDateTimeID(item.publish_at, item.published_at)}</span>
                       </div>
                     </td>
                     <td style={{ padding: '1rem 1.25rem' }}>{trashView ? <span className="badge badge-investigating">Di Sampah</span> : getStatusBadge(item.status)}</td>
@@ -477,12 +497,12 @@ export default function TestimonialManager() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Tanggal Publikasi</label>
+                <label className="form-label">Tanggal &amp; Waktu Publikasi</label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   className="form-input"
-                  value={publishedAt}
-                  onChange={(e) => setPublishedAt(e.target.value)}
+                  value={publishAt}
+                  onChange={(e) => setPublishAt(e.target.value)}
                   required
                 />
               </div>
@@ -518,7 +538,7 @@ export default function TestimonialManager() {
                   Simpan Draf
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'Menyimpan...' : editingItem?.status === 'draft' ? 'Periksa & Publikasikan' : editingItem ? 'Simpan Perubahan' : 'Publikasikan Testimoni'}
+                  {submitting ? 'Menyimpan...' : isFuturePublication(publishAt) ? 'Jadwalkan Publikasi' : editingItem?.status === 'draft' ? 'Periksa & Publikasikan' : editingItem ? 'Simpan Perubahan' : 'Publikasikan Testimoni'}
                 </button>
               </div>
             </form>
@@ -534,12 +554,13 @@ export default function TestimonialManager() {
               <h3 id="testimonial-privacy-title" style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Periksa Informasi Pribadi</h3>
             </div>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1rem' }}>
-              Sebelum menyimpan untuk publikasi, pastikan cerita dan identitas samarannya tidak memuat informasi pribadi seperti nama lengkap, nama sekolah, alamat, nomor telepon, atau akun media sosial. Peringatan ini tidak memeriksa isi secara otomatis.
+              Sebelum menyimpan untuk publikasi, pastikan cerita dan identitas samarannya tidak memuat informasi pribadi seperti nama lengkap, nama sekolah, alamat, nomor telepon, atau akun media sosial. Peringatan ini tidak memeriksa isi secara otomatis.{' '}
+              {isFuturePublication(publishAt) ? <>Cerita ini akan otomatis tampil pada <strong>{formatDateTimeID(publishAt)}</strong>.</> : 'Cerita akan tampil setelah disimpan.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setPrivacyConfirmOpen(false)} disabled={submitting}>Periksa Lagi</button>
               <button type="button" className="btn btn-primary" onClick={() => saveTestimonial(false)} disabled={submitting}>
-                {submitting ? 'Menyimpan...' : 'Saya Sudah Memeriksa'}
+                {submitting ? 'Menyimpan...' : isFuturePublication(publishAt) ? 'Jadwalkan Publikasi' : 'Saya Sudah Memeriksa'}
               </button>
             </div>
           </div>

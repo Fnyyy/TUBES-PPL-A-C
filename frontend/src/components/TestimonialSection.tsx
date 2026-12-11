@@ -6,7 +6,17 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
 import { CalendarIcon, ShieldCheckIcon } from '@/components/Icons';
 
-function formatPublishedDate(dateStr: string): string {
+function formatPublishedDate(dateStr: string, publishAt?: string | null): string {
+  if (publishAt) {
+    return new Date(publishAt).toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
   return new Date(`${dateStr}T00:00:00`).toLocaleDateString('id-ID', {
     day: 'numeric',
     month: 'long',
@@ -149,7 +159,7 @@ export default function TestimonialSection() {
                       }}
                     >
                       <CalendarIcon size={12} />
-                      <span>Dipublikasikan {formatPublishedDate(item.published_at)}</span>
+                      <span>Dipublikasikan {formatPublishedDate(item.published_at, item.publish_at)}</span>
                     </div>
                   </div>
                 </SpotlightCard>
