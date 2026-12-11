@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\ActivityLogController;
+use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CounselorController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
+use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
@@ -14,18 +18,56 @@ Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
+Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
+Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
+
+// [PBI-16 CREATE] Public mood routes
+Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
+Route::post('/mood-logs', [MoodController::class, 'log']);             // Log anonim setiap klik mood siswa
 
 // Protected routes (staff only)
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
-    Route::get('/dashboard/reports', [ReportController::class, 'index']);
-    Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus']);
-    Route::post('/reports/{report}/respond', [ReportController::class, 'respond']);
+
+    // PBI-08: Hak akses laporan
+    Route::get('/dashboard/reports', [ReportController::class, 'index'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
+    Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-03: detail laporan + riwayat tanggapan untuk konselor
+    Route::get('/reports/{report}', [ReportController::class, 'show'])
+        ->whereNumber('report')
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-02: lihat bukti laporan secara aman
+    Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus'])
+        ->middleware('permission:reports.public.manage,reports.school.manage');
+
+    Route::post('/reports/{report}/respond', [ReportController::class, 'respond'])
+        ->middleware('permission:reports.public.manage,reports.school.manage');
+
+    // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik Agregat
+    Route::get('/admin/mood-options', [MoodController::class, 'index']);
+    Route::post('/admin/mood-options', [MoodController::class, 'store']);
+    Route::put('/admin/mood-options/{moodOption}', [MoodController::class, 'update']);
+    Route::delete('/admin/mood-options/{moodOption}', [MoodController::class, 'destroy']);
+    Route::get('/admin/mood-stats', [MoodController::class, 'stats']);
 
     // CRUD soal kuis (PBI 13)
     Route::get('/admin/soal-kuis', [SoalKuisController::class, 'index']);

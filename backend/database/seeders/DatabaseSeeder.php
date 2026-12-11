@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Announcement;
 use App\Models\Category;
 use App\Models\HasilKuis;
 use App\Models\RekomendasiKuis;
@@ -15,7 +16,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // Default staff users
-        User::firstOrCreate(
+        $admin = User::firstOrCreate(
             ['email' => 'bk@sekolah.ac.id'],
             [
                 'name'     => 'Guru BK',
@@ -33,6 +34,15 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        User::firstOrCreate(
+            ['email' => 'staff@sekolah.ac.id'],
+            [
+                'name'     => 'Staf Konseling',
+                'password' => Hash::make('password'),
+                'role'     => 'staff',
+            ]
+        );
+
         // Bullying categories
         $categories = [
             'Perundungan Fisik',
@@ -45,6 +55,20 @@ class DatabaseSeeder extends Seeder
 
         foreach ($categories as $name) {
             Category::firstOrCreate(['name' => $name]);
+        }
+
+        // Default active public & partner announcement
+        if (Announcement::count() === 0) {
+            Announcement::create([
+                'user_id'      => $admin->id,
+                'title'        => 'Kampanye Pekan Sekolah Aman & Bebas Perundungan',
+                'content'      => 'Bersama Tim BK dan mitra konseling remaja, layanan pendampingan tatap muka dan pelaporan anonim dibuka penuh sepanjang pekan ini.',
+                'category'     => 'kampanye',
+                'partner_name' => 'Tim BK & Mitra Perlindungan Anak',
+                'start_date'   => now()->subDay()->toDateString(),
+                'end_date'     => now()->addDays(14)->toDateString(),
+                'is_active'    => true,
+            ]);
         }
 
         // Soal kuis deteksi dini (PBI 13)
