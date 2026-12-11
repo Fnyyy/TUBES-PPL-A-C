@@ -4,36 +4,49 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class CategorySeeder extends Seeder
 {
     public function run(): void
     {
-        $categories = [
-            [
-                'name' => 'Cyberbullying',
-                'description' => 'Perundungan atau ancaman melalui media sosial dan pesan digital.',
-                'is_active' => true,
-            ],
+        $items = [
             [
                 'name' => 'Perundungan Verbal',
-                'description' => 'Ejekan, julukan merendahkan, atau intimidasi lewat kata-kata.',
+                'description' => 'Ejekan, hinaan, ancaman lisan, atau julukan merendahkan.',
                 'is_active' => true,
             ],
             [
                 'name' => 'Perundungan Fisik',
-                'description' => 'Tindakan fisik yang menyakiti atau mengancam keselamatan.',
+                'description' => 'Tindakan kekerasan fisik seperti memukul, mendorong, atau merusak barang.',
                 'is_active' => true,
             ],
             [
-                'name' => 'Perundungan Sosial',
-                'description' => 'Pengucilan terencana atau penyebaran rumor di lingkungan pertemanan.',
+                'name' => 'Perundungan Siber (Cyberbullying)',
+                'description' => 'Intimidasi, penyebaran konten negatif, atau pelecehan lewat media digital.',
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Pengucilan Sosial',
+                'description' => 'Mengucilkan, menyebarkan rumor, atau membatasi interaksi sosial secara sengaja.',
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Pelecehan Seksual Verbal & Non-Fisik',
+                'description' => 'Komentar bernuansa seksual, siulan, atau gestur yang tidak diinginkan.',
                 'is_active' => true,
             ],
         ];
 
-        foreach ($categories as $category) {
-            Category::firstOrCreate(['name' => $category['name']], $category);
+        foreach ($items as $item) {
+            Category::updateOrCreate(
+                ['slug' => Str::slug($item['name'])],
+                [
+                    'name' => $item['name'],
+                    'description' => $item['description'],
+                    'is_active' => $item['is_active'],
+                ]
+            );
         }
     }
 }

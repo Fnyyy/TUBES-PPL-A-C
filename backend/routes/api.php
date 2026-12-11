@@ -17,7 +17,7 @@ use App\Http\Controllers\Api\SeverityLevelController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
-Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
 Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
@@ -128,6 +128,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 
     // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
     Route::apiResource('categories', CategoryController::class);
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
     Route::apiResource('severity-levels', SeverityLevelController::class);
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
 });
