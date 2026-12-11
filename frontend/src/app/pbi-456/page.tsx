@@ -1,10 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import CategoryManager from "@/components/pbi4/CategoryManager";
 import SeverityManager from "@/components/pbi5/SeverityManager";
 import EmergencyContactManager from "@/components/pbi6/EmergencyContactManager";
 import QuickStatsBar from "@/components/pbi456/QuickStatsBar";
+import ActivityAuditPanel, {
+  AuditLogEntry,
+} from "@/components/pbi456/ActivityAuditPanel";
 import { CategoryItem } from "@/lib/categoriesApi";
 import { SeverityLevelItem } from "@/lib/severityLevelsApi";
 import { EmergencyContactItem } from "@/lib/emergencyContactsApi";
@@ -16,6 +19,62 @@ export default function Pbi456ManagementPage() {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [levels, setLevels] = useState<SeverityLevelItem[]>([]);
   const [contacts, setContacts] = useState<EmergencyContactItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
+  const isFirstCategorySync = useRef(true);
+  const isFirstLevelSync = useRef(true);
+  const isFirstContactSync = useRef(true);
+
+  const appendLog = (entry: Omit<AuditLogEntry, "id" | "timestamp">) => {
+    const newEntry: AuditLogEntry = {
+      ...entry,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+    };
+    setAuditLogs((prev) => [newEntry, ...prev]);
+  };
+
+  useEffect(() => {
+    if (isFirstCategorySync.current) {
+      isFirstCategorySync.current = false;
+      return;
+    }
+    appendLog({
+      module: "PBI-04",
+      issueKey: "KAN-21",
+      action: "UPDATE",
+      targetName: "Daftar Kategori Perundungan",
+      detail: `Jumlah kategori terupdate menjadi ${categories.length} item`,
+    });
+  }, [categories]);
+
+  useEffect(() => {
+    if (isFirstLevelSync.current) {
+      isFirstLevelSync.current = false;
+      return;
+    }
+    appendLog({
+      module: "PBI-05",
+      issueKey: "KAN-22",
+      action: "UPDATE",
+      targetName: "Daftar Tingkat Keparahan",
+      detail: `Jumlah level keparahan terupdate menjadi ${levels.length} item`,
+    });
+  }, [levels]);
+
+  useEffect(() => {
+    if (isFirstContactSync.current) {
+      isFirstContactSync.current = false;
+      return;
+    }
+    appendLog({
+      module: "PBI-06",
+      issueKey: "KAN-23",
+      action: "UPDATE",
+      targetName: "Daftar Kontak Darurat",
+      detail: `Jumlah kontak darurat terupdate menjadi ${contacts.length} item`,
+    });
+  }, [contacts]);
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
@@ -92,6 +151,11 @@ export default function Pbi456ManagementPage() {
       {(activeTab === "all" || activeTab === "pbi6") && (
         <EmergencyContactManager onContactsChange={setContacts} />
       )}
+
+      <ActivityAuditPanel
+        logs={auditLogs.length > 0 ? auditLogs : undefined}
+        onClearLogs={() => setAuditLogs([])}
+      />
     </main>
   );
 }
