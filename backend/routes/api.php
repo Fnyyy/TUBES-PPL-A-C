@@ -11,10 +11,12 @@ use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\SeverityLevelController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
-Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
+Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
