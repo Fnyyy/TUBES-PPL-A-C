@@ -86,9 +86,9 @@ export default function TestimonialSection() {
                   style={{
                     padding: '2rem',
                     borderRadius: '26px',
-                    border: '1px solid rgba(226, 232, 240, 0.9)',
-                    background: '#ffffff',
-                    boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.08)',
+                    border: item.featured ? '2px solid #fbbf24' : '1px solid rgba(226, 232, 240, 0.9)',
+                    background: item.featured ? 'linear-gradient(145deg, #fffbeb 0%, #ffffff 72%)' : '#ffffff',
+                    boxShadow: item.featured ? '0 18px 40px -10px rgba(180, 83, 9, 0.2)' : '0 12px 32px -8px rgba(15, 23, 42, 0.08)',
                     textAlign: 'left',
                     display: 'flex',
                     flexDirection: 'column',
@@ -111,6 +111,7 @@ export default function TestimonialSection() {
                         <ShieldCheckIcon size={12} />
                         IDENTITAS DISAMARKAN
                       </span>
+                      {item.featured && <span className="tech-badge" style={{ fontSize: '0.675rem', padding: '0.25rem 0.65rem', background: '#fef3c7', color: '#92400e' }}>★ CERITA PILIHAN</span>}
                     </div>
 
                     <p

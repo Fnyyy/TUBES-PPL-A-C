@@ -32,6 +32,7 @@ export default function TestimonialManager() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [trashView, setTrashView] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Create / Edit Modal State
@@ -40,18 +41,21 @@ export default function TestimonialManager() {
   const [authorAlias, setAuthorAlias] = useState('');
   const [content, setContent] = useState('');
   const [publishedAt, setPublishedAt] = useState(todayISO());
+  const [featured, setFeatured] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [privacyConfirmOpen, setPrivacyConfirmOpen] = useState(false);
 
   // Delete Modal State
   const [deleteTarget, setDeleteTarget] = useState<Testimonial | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadTestimonials = async (query = searchQuery) => {
+  const loadTestimonials = async (query = searchQuery, trash = trashView) => {
     setLoading(true);
     try {
-      const params: { search?: string } = {};
+      const params: { search?: string; trash?: number } = {};
       if (query.trim()) params.search = query.trim();
+      if (trash) params.trash = 1;
       const res = await api.getStaffTestimonials(params);
       setTestimonials(res.data || []);
     } catch {
@@ -79,6 +83,7 @@ export default function TestimonialManager() {
     setAuthorAlias('');
     setContent('');
     setPublishedAt(todayISO());
+    setFeatured(false);
     setFormError(null);
     setFormOpen(true);
   };
@@ -88,19 +93,27 @@ export default function TestimonialManager() {
     setAuthorAlias(item.author_alias);
     setContent(item.content);
     setPublishedAt(item.published_at);
+    setFeatured(item.featured);
     setFormError(null);
     setFormOpen(true);
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setPrivacyConfirmOpen(true);
+  };
+
+  const saveTestimonial = async (isDraft: boolean) => {
+    setPrivacyConfirmOpen(false);
     setSubmitting(true);
 
     const payload: TestimonialPayload = {
       author_alias: authorAlias.trim(),
       content: content.trim(),
       published_at: publishedAt,
+      featured,
+      is_draft: isDraft,
     };
 
     try {
@@ -117,6 +130,12 @@ export default function TestimonialManager() {
       setFormError(extractApiError(err));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSaveDraft = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.form?.reportValidity()) {
+      void saveTestimonial(true);
     }
   };
 
@@ -142,7 +161,20 @@ export default function TestimonialManager() {
     }
   };
 
+  const handleRestore = async (item: Testimonial) => {
+    try {
+      const res = await api.restoreTestimonial(item.id);
+      setFeedback({ type: 'success', message: res.message || 'Testimoni berhasil dipulihkan.' });
+      await loadTestimonials();
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: extractApiError(err) });
+    }
+  };
+
   const getStatusBadge = (status?: TestimonialStatus) => {
+    if (status === 'draft') {
+      return <span className="badge badge-investigating">Draf</span>;
+    }
     if (status === 'scheduled') {
       return <span className="badge badge-investigating">Belum Publish</span>;
     }
@@ -222,7 +254,20 @@ export default function TestimonialManager() {
           </div>
         </div>
 
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
         <button
+          type="button"
+          onClick={() => {
+            const nextTrashView = !trashView;
+            setTrashView(nextTrashView);
+            loadTestimonials(searchQuery, nextTrashView);
+          }}
+          className="btn btn-secondary"
+          style={{ padding: '0.62rem 1.1rem', fontSize: '0.85rem' }}
+        >
+          {trashView ? 'Kembali ke Testimoni' : 'Sampah'}
+        </button>
+        {!trashView && <button
           type="button"
           onClick={openCreateModal}
           className="btn btn-primary"
@@ -230,7 +275,8 @@ export default function TestimonialManager() {
         >
           <PlusIcon size={16} />
           Tambah Testimoni
-        </button>
+        </button>}
+        </div>
       </div>
 
       {/* Testimonials Table Card */}
@@ -243,15 +289,15 @@ export default function TestimonialManager() {
           <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
             <HeartHandshakeIcon size={32} style={{ color: 'var(--text-dim)', marginBottom: '0.75rem' }} />
             <div style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--text)' }}>
-              Belum ada testimoni
+              {trashView ? 'Sampah kosong' : 'Belum ada testimoni'}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginTop: '0.25rem', marginBottom: '1rem' }}>
-              Tambahkan cerita pemulihan dengan identitas yang disamarkan.
+              {trashView ? 'Testimoni yang dipindahkan ke sampah akan muncul di sini.' : 'Tambahkan cerita pemulihan dengan identitas yang disamarkan.'}
             </div>
-            <button type="button" onClick={openCreateModal} className="btn btn-primary" style={{ fontSize: '0.825rem' }}>
+            {!trashView && <button type="button" onClick={openCreateModal} className="btn btn-primary" style={{ fontSize: '0.825rem' }}>
               <PlusIcon size={15} />
               Tambah Testimoni Pertama
-            </button>
+            </button>}
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
@@ -278,6 +324,7 @@ export default function TestimonialManager() {
                     <td style={{ padding: '1rem 1.25rem', maxWidth: '460px' }}>
                       <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: '0.25rem' }}>
                         {item.author_alias}
+                        {item.featured && !trashView && <span style={{ marginLeft: '0.5rem', color: '#b45309', fontSize: '0.7rem' }}>★ Pilihan</span>}
                       </div>
                       <div
                         style={{
@@ -299,10 +346,17 @@ export default function TestimonialManager() {
                         <span>{formatDateID(item.published_at)}</span>
                       </div>
                     </td>
-                    <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(item.status)}</td>
+                    <td style={{ padding: '1rem 1.25rem' }}>{trashView ? <span className="badge badge-investigating">Di Sampah</span> : getStatusBadge(item.status)}</td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        <button
+                        {trashView ? <button
+                          type="button"
+                          onClick={() => handleRestore(item)}
+                          className="btn btn-secondary"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                        >
+                          Pulihkan
+                        </button> : <><button
                           type="button"
                           onClick={() => openEditModal(item)}
                           className="btn btn-secondary"
@@ -327,6 +381,7 @@ export default function TestimonialManager() {
                           <TrashIcon size={13} />
                           Hapus
                         </button>
+                        </>}
                       </div>
                     </td>
                   </tr>
@@ -446,6 +501,11 @@ export default function TestimonialManager() {
                 />
               </div>
 
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', marginBottom: '1.5rem', color: 'var(--text)', fontSize: '0.85rem', lineHeight: 1.5 }}>
+                <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} style={{ marginTop: '0.2rem' }} />
+                <span><strong>Tampilkan sebagai cerita pilihan</strong><br />Cerita ini akan ditonjolkan di bagian testimoni beranda.</span>
+              </label>
+
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
                 <button
                   type="button"
@@ -454,11 +514,34 @@ export default function TestimonialManager() {
                 >
                   Batal
                 </button>
+                <button type="button" className="btn btn-secondary" onClick={handleSaveDraft} disabled={submitting}>
+                  Simpan Draf
+                </button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Simpan Testimoni'}
+                  {submitting ? 'Menyimpan...' : editingItem?.status === 'draft' ? 'Periksa & Publikasikan' : editingItem ? 'Simpan Perubahan' : 'Publikasikan Testimoni'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {privacyConfirmOpen && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.52)', backdropFilter: 'blur(4px)', zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
+          <div className="card" role="dialog" aria-modal="true" aria-labelledby="testimonial-privacy-title" style={{ maxWidth: '520px', width: '100%', padding: '1.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
+              <AlertTriangleIcon size={22} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+              <h3 id="testimonial-privacy-title" style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Periksa Informasi Pribadi</h3>
+            </div>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1rem' }}>
+              Sebelum menyimpan untuk publikasi, pastikan cerita dan identitas samarannya tidak memuat informasi pribadi seperti nama lengkap, nama sekolah, alamat, nomor telepon, atau akun media sosial. Peringatan ini tidak memeriksa isi secara otomatis.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setPrivacyConfirmOpen(false)} disabled={submitting}>Periksa Lagi</button>
+              <button type="button" className="btn btn-primary" onClick={() => saveTestimonial(false)} disabled={submitting}>
+                {submitting ? 'Menyimpan...' : 'Saya Sudah Memeriksa'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -503,7 +586,7 @@ export default function TestimonialManager() {
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Hapus Testimoni?</h3>
             </div>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Testimoni dari <strong>&ldquo;{deleteTarget.author_alias}&rdquo;</strong> akan dihapus secara permanen dan tidak lagi tampil di beranda.
+              Testimoni dari <strong>&ldquo;{deleteTarget.author_alias}&rdquo;</strong> akan dipindahkan ke sampah dan tidak lagi tampil di beranda. Kamu dapat memulihkannya nanti.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button
@@ -520,7 +603,7 @@ export default function TestimonialManager() {
                 className="btn btn-danger"
                 disabled={deleting}
               >
-                {deleting ? 'Menghapus...' : 'Ya, Hapus'}
+                {deleting ? 'Memindahkan...' : 'Pindahkan ke Sampah'}
               </button>
             </div>
           </div>
