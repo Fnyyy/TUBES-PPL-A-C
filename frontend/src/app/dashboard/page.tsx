@@ -495,7 +495,7 @@ export default function DashboardPage() {
           <Link
             href="/dashboard/rekomendasi-kuis"
             className="btn btn-secondary"
-            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+            style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
             <MessageSquareIcon size={15} />
             Pesan Rekomendasi
@@ -522,13 +522,13 @@ export default function DashboardPage() {
           >
             <span>😊</span> Kelola Opsi Mood
           </Link>
-          {/* FAQ */}
+          {/* PBI-11: Manajemen Tag Artikel dan FAQ */}
           <Link
-            href="/dashboard/faq"
+            href="/dashboard/tag-artikel-faq"
             className="btn btn-secondary"
             style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
-            FAQ
+            Kelola Tag
           </Link>
           {/* PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas */}
           <Link
@@ -541,7 +541,7 @@ export default function DashboardPage() {
           <Link
             href="/dashboard/institutions"
             className="btn btn-secondary"
-            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+            style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
             Institusi Mitra
           </Link>
@@ -1065,6 +1065,33 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* PBI-01: peringatan darurat Pending > 24 jam (berdasarkan laporan yang sedang dimuat) */}
+          {!loading && reports.some(isEmergencyOverdue) && (
+            <div
+              role="alert"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.75rem",
+                marginBottom: "1rem",
+                padding: "0.85rem 1rem",
+                borderRadius: "8px",
+                border: "1px solid #dc2626",
+                background: "rgba(220, 38, 38, 0.08)",
+                color: "#b91c1c",
+                fontSize: "0.875rem",
+              }}
+            >
+              <AlertTriangleIcon size={18} />
+              <span>
+                <strong>
+                  {reports.filter(isEmergencyOverdue).length} laporan darurat
+                </strong>{" "}
+                masih Pending lebih dari 24 jam. Segera tanggapi.
+              </span>
+            </div>
+          )}
+
           {/* Filter and Debounced Search Bar */}
           <div
             style={{
@@ -1094,8 +1121,54 @@ export default function DashboardPage() {
               ))}
             </div>
 
-            {/* PBI-01: filter kanal pelaporan & urgensi */}
+            {/* PBI-01: filter kanal pelaporan & urgensi, serta urutan daftar */}
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <select
+                className="form-input"
+                aria-label="Urutan laporan"
+                value={sortOrder}
+                onChange={(e) => {
+                  const value = e.target.value as ReportSort;
+                  setSortOrder(value);
+                  loadReports(
+                    searchQuery,
+                    filterStatus,
+                    filterSource,
+                    filterSeverity,
+                    1,
+                    value,
+                  );
+                }}
+                style={{
+                  width: "auto",
+                  fontSize: "0.8rem",
+                  padding: "0.45rem 0.75rem",
+                }}
+              >
+                <option value="latest">Terbaru</option>
+                <option value="priority">Prioritas darurat</option>
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleExportCsv}
+                disabled={exporting}
+                style={{ fontSize: "0.8rem", padding: "0.45rem 0.75rem" }}
+              >
+                {exporting ? "Mengekspor..." : "Ekspor CSV"}
+              </button>
+              {exportError && (
+                <span
+                  role="alert"
+                  style={{
+                    color: "#dc2626",
+                    fontSize: "0.8rem",
+                    alignSelf: "center",
+                  }}
+                >
+                  {exportError}
+                </span>
+              )}
               <select
                 className="form-input"
                 aria-label="Filter kanal pelaporan"
@@ -1139,6 +1212,93 @@ export default function DashboardPage() {
                 <option value="Sedang">Sedang</option>
                 <option value="Parah">Darurat</option>
               </select>
+              <input
+                type="date"
+                className="form-input"
+                aria-label="Dari tanggal lapor"
+                title="Dari tanggal lapor"
+                value={dateFrom}
+                onChange={(e) => {
+                  const nextFrom = e.target.value;
+                  setDateFrom(nextFrom);
+                  loadReports(
+                    searchQuery,
+                    filterStatus,
+                    filterSource,
+                    filterSeverity,
+                    1,
+                    sortOrder,
+                    nextFrom,
+                    dateTo,
+                  );
+                }}
+                style={{
+                  width: "auto",
+                  fontSize: "0.8rem",
+                  padding: "0.4rem 0.65rem",
+                }}
+              />
+              <input
+                type="date"
+                className="form-input"
+                aria-label="Sampai tanggal lapor"
+                title="Sampai tanggal lapor"
+                value={dateTo}
+                onChange={(e) => {
+                  const nextTo = e.target.value;
+                  setDateTo(nextTo);
+                  loadReports(
+                    searchQuery,
+                    filterStatus,
+                    filterSource,
+                    filterSeverity,
+                    1,
+                    sortOrder,
+                    dateFrom,
+                    nextTo,
+                  );
+                }}
+                style={{
+                  width: "auto",
+                  fontSize: "0.8rem",
+                  padding: "0.4rem 0.65rem",
+                }}
+              />
+              {(dateFrom || dateTo) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setDateFrom("");
+                    setDateTo("");
+                    loadReports(
+                      searchQuery,
+                      filterStatus,
+                      filterSource,
+                      filterSeverity,
+                      1,
+                      sortOrder,
+                      "",
+                      "",
+                    );
+                  }}
+                  style={{ fontSize: "0.8rem", padding: "0.45rem 0.7rem" }}
+                >
+                  Reset Tanggal
+                </button>
+              )}
+              {dateRangeError && (
+                <span
+                  role="alert"
+                  style={{
+                    color: "#dc2626",
+                    fontSize: "0.8rem",
+                    alignSelf: "center",
+                  }}
+                >
+                  {dateRangeError}
+                </span>
+              )}
             </div>
 
             <div style={{ minWidth: "260px" }}>
@@ -1316,7 +1476,15 @@ export default function DashboardPage() {
                       return (
                         <tr
                           key={r.id}
-                          style={{ borderBottom: "1px solid var(--border)" }}
+                          style={{
+                            borderBottom: "1px solid var(--border)",
+                            ...(isEmergency(r)
+                              ? {
+                                  background: "rgba(220, 38, 38, 0.06)",
+                                  boxShadow: "inset 4px 0 0 #dc2626",
+                                }
+                              : {}),
+                          }}
                         >
                           <td
                             style={{
@@ -1348,11 +1516,28 @@ export default function DashboardPage() {
                           </td>
                           <td style={{ padding: "1rem 1.25rem" }}>{catName}</td>
                           <td style={{ padding: "1rem 1.25rem" }}>
-                            <span className="badge badge-neutral">
-                              {r.severity === "Parah"
-                                ? "Darurat"
-                                : r.severity || "Normal"}
-                            </span>
+                            {isEmergency(r) ? (
+                              <span
+                                className="badge"
+                                title="Laporan darurat yang belum selesai ditangani"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "0.3rem",
+                                  color: "#b91c1c",
+                                  background: "rgba(220, 38, 38, 0.12)",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <AlertTriangleIcon size={13} /> Darurat
+                              </span>
+                            ) : (
+                              <span className="badge badge-neutral">
+                                {r.severity === "Parah"
+                                  ? "Darurat"
+                                  : r.severity || "Normal"}
+                              </span>
+                            )}
                           </td>
                           <td style={{ padding: "1rem 1.25rem" }}>
                             {getStatusBadge(r.status)}
@@ -1390,6 +1575,7 @@ export default function DashboardPage() {
                 </table>
               </div>
             )}
+          </div>
 
             {/* PBI-01: kontrol pagination */}
             {!loading && reportMeta.total > 0 && (
@@ -1523,149 +1709,6 @@ export default function DashboardPage() {
                       style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}
                     >
                       {new Date(article.created_at).toLocaleDateString("id-ID")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Overview FAQ */}
-          <div style={{ marginTop: "2.5rem" }}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: "1rem",
-                marginBottom: "1rem",
-              }}
-            >
-              <div>
-                <h2 style={{ fontSize: "1.25rem", fontWeight: 800, margin: 0 }}>
-                  FAQ
-                </h2>
-                {!faqsLoading && !faqsError && (
-                  <p
-                    style={{
-                      color: "var(--text-muted)",
-                      fontSize: "0.85rem",
-                      margin: 0,
-                    }}
-                  >
-                    Total {totalFaqs} FAQ &middot; {activeFaqs} aktif &middot;{" "}
-                    {totalFaqs - activeFaqs} nonaktif
-                  </p>
-                )}
-              </div>
-
-              <Link
-                href="/dashboard/faq"
-                className="btn btn-secondary"
-                style={{ fontSize: "0.8rem" }}
-              >
-                Kelola FAQ &rarr;
-              </Link>
-            </div>
-
-            {faqsLoading || faqsError || faqs.length === 0 ? (
-              <div
-                className="card"
-                style={{
-                  padding: "2.5rem",
-                  textAlign: "center",
-                  color: "var(--text-muted)",
-                }}
-              >
-                {faqsLoading
-                  ? "Memuat FAQ..."
-                  : faqsError
-                    ? "Gagal memuat FAQ."
-                    : "Belum ada FAQ."}
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-                  gap: "1rem",
-                }}
-              >
-                {faqs.map((faq) => (
-                  <div
-                    key={faq.id}
-                    className="card"
-                    style={{
-                      padding: "1.25rem",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.5rem",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                      }}
-                    >
-                      <FileTextIcon
-                        size={20}
-                        style={{ color: "var(--primary)" }}
-                      />
-                      <span
-                        style={{
-                          padding: "0.2rem 0.6rem",
-                          borderRadius: "999px",
-                          fontSize: "0.7rem",
-                          fontWeight: 600,
-                          background: faq.is_active
-                            ? "var(--success-subtle)"
-                            : "var(--bg-elevated)",
-                          color: faq.is_active
-                            ? "var(--success)"
-                            : "var(--text-muted)",
-                        }}
-                      >
-                        {faq.is_active ? "Aktif" : "Nonaktif"}
-                      </span>
-                    </div>
-
-                    <h3
-                      style={{
-                        fontSize: "0.95rem",
-                        fontWeight: 700,
-                        margin: 0,
-                      }}
-                    >
-                      {faq.question}
-                    </h3>
-
-                    <p
-                      style={{
-                        fontSize: "0.8rem",
-                        color: "var(--text-muted)",
-                        margin: 0,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 3,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {faq.answer}
-                    </p>
-
-                    <span
-                      style={{
-                        fontSize: "0.75rem",
-                        color: "var(--text-dim)",
-                        marginTop: "auto",
-                      }}
-                    >
-                      {faq.category || "Tanpa kategori"} &middot; #
-                      {faq.sort_order}
                     </span>
                   </div>
                 ))}
