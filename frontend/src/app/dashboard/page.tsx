@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, DashboardReport, User, Article, MoodStatsResponse, Faq } from '@/lib/api';
@@ -35,6 +36,7 @@ const isEmergencyOverdue = (r: DashboardReport) =>
 
 export default function DashboardPage() {
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<"reports" | "announcements">(
     "reports",
@@ -86,6 +88,7 @@ export default function DashboardPage() {
   const [faqsError, setFaqsError] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     const token = localStorage.getItem("youtheal_token");
     const storedUser = localStorage.getItem("youtheal_user");
     if (!token) {
