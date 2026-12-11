@@ -9,9 +9,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
-use App\Http\Controllers\Api\InstitutionController;
-use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
-use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
 use App\Http\Controllers\Api\SeverityLevelController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +26,7 @@ Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
+Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
@@ -83,52 +82,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/admin/hasil-kuis/{hasilKuis}', [HasilKuisController::class, 'update']);
     Route::delete('/admin/hasil-kuis', [HasilKuisController::class, 'destroyBefore']);
 
-    // PBI-07: CRUD Akun Konselor dan Staf Mitra
-    // Hanya Super Admin yang mempunyai accounts.manage.
-    Route::middleware('permission:accounts.manage')->group(function () {
-        Route::get('/v1/counselors', [CounselorController::class, 'index']);
-        Route::post('/v1/counselors', [CounselorController::class, 'store']);
-        Route::get('/v1/counselors/{id}', [CounselorController::class, 'show']);
-        Route::put('/v1/counselors/{id}', [CounselorController::class, 'update']);
-        Route::delete('/v1/counselors/{id}', [CounselorController::class, 'destroy']);
-        Route::patch('/v1/counselors/{id}/availability', [CounselorController::class, 'updateAvailability']);
-    });
-
-    // Manajemen institusi mitra (CRUD, nonaktif secara soft).
-    Route::middleware('permission:institutions.manage')->group(function () {
-        Route::get('/v1/institutions', [InstitutionController::class, 'index']);
-        Route::post('/v1/institutions', [InstitutionController::class, 'store']);
-        Route::put('/v1/institutions/{id}', [InstitutionController::class, 'update']);
-        Route::patch('/v1/institutions/{id}/deactivate', [InstitutionController::class, 'deactivate']);
-    });
-
-    // PBI-08: Manajemen Role dan Hak Akses
-    // Hanya pengguna dengan permission roles.manage yang dapat mengakses.
-    Route::middleware('permission:roles.manage')->group(function () {
-        Route::get('/v1/roles', [RoleController::class, 'index']);
-
-        Route::put('/v1/roles/{id}/permissions', [
-            RoleController::class,
-            'updatePermissions'
-        ]);
-
-        // PBI-09: Riwayat Aktivitas
-        Route::middleware('permission:activity_logs.view')->group(function () {
-            Route::get('/v1/activity-logs', [ActivityLogController::class, 'index']);
-        });
-    });
-});
-
-// Admin announcement management
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
-    Route::get('/announcements', [AnnouncementController::class, 'index']);
-    Route::post('/announcements', [AnnouncementController::class, 'store']);
-    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
-    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
-
-    // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
-    Route::apiResource('categories', CategoryController::class);
-    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
-    Route::apiResource('severity-levels', SeverityLevelController::class);
-    Route::apiResource('emergency-contacts', EmergencyContactController::class);
+    // CRUD Pesan Rekomendasi Hasil Kuis (PBI 15 - Admin only)
+    Route::get('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'index']);
+    Route::post('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'store']);
+    Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
+    Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
+    Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
 });
