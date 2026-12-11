@@ -171,3 +171,6 @@ Untuk menguji fitur **Portal Konselor BK** (`/login` & `/dashboard`):
    - Buka file `php.ini` di folder PHP kalian (misalnya `C:\php\php.ini` atau XAMPP).
    - Hapus tanda titik koma (`;`) di depan baris `extension=pdo_pgsql` dan `extension=pgsql`.
    - Simpan file dan restart terminal.
+
+6. **Manajemen Peer Supporters**
+   - Pengelolaan data peer supporter melalui dashboard, termasuk tambah, edit, hapus, dan pengelolaan akun.
