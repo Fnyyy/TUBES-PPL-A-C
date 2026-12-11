@@ -22,8 +22,18 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
+import AnnouncementBanner from '@/components/AnnouncementBanner';
+import ArticleSection from '@/components/ArticleSection';
 import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
 import type { RekomendasiKuis, SoalKuis } from '@/lib/api';
+import EmergencyContactsWidget from "@/components/EmergencyContactsWidget";
+
+type MoodOption = {
+  id: number;
+  label: string;
+  emoji: string;
+  color?: string;
+};
 
 type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
   id_soal?: number;
@@ -650,137 +660,50 @@ export default function HomePage() {
               <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)' }}>
                 <FileTextIcon size={24} />
               </div>
-              <div className="tech-badge tech-badge-navy" style={{ marginBottom: '0.75rem' }}>LANGKAH 01</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '0.65rem' }}>Isi Formulir Singkat</h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>Pilih kategori kejadian, ceritakan kronologi secara objektif, dan sertakan bukti tangkapan layar (jika ada).</p>
+              <div className="tech-font" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)', letterSpacing: '0.1em', marginBottom: '0.5rem' }}>LANGKAH 01</div>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.6rem', color: 'var(--text)' }}>Tulis Kronologi Kejadian</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Pilih kategori, waktu kejadian, serta kronologi atau bukti pendukung tanpa identitas pribadi.
+              </p>
             </SpotlightCard>
           </ScrollReveal>
 
-          <ScrollReveal delay={360} distance={22}>
+          <ScrollReveal delay={340} distance={22}>
             <SpotlightCard
-              spotlightColor="rgba(30, 58, 138, 0.14)"
+              spotlightColor="rgba(2, 132, 199, 0.14)"
               style={{ textAlign: 'center', padding: '2.5rem 1.75rem', height: '100%', borderRadius: '28px', border: '1px solid rgba(226, 232, 240, 0.9)', background: '#ffffff', boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.06)' }}
             >
-              <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)' }}>
+              <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 4px 12px rgba(2, 132, 199, 0.15)' }}>
                 <KeyIcon size={24} />
               </div>
-              <div className="tech-badge tech-badge-navy" style={{ marginBottom: '0.75rem' }}>LANGKAH 02</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '0.65rem' }}>Simpan Kode 6-Digit</h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>Sistem YouthHeal menghasilkan kode tiket rahasia. Simpan kode ini untuk mengecek balasan dari tim BK.</p>
+              <div className="tech-font" style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.1em', marginBottom: '0.5rem' }}>LANGKAH 02</div>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.6rem', color: 'var(--text)' }}>Simpan Kode Unik</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Sistem menghasilkan kode pelacakan unik secara instan setelah laporan terkirim.
+              </p>
             </SpotlightCard>
           </ScrollReveal>
 
-          <ScrollReveal delay={460} distance={22}>
+          <ScrollReveal delay={420} distance={22}>
             <SpotlightCard
-              spotlightColor="rgba(30, 58, 138, 0.14)"
+              spotlightColor="rgba(16, 185, 129, 0.14)"
               style={{ textAlign: 'center', padding: '2.5rem 1.75rem', height: '100%', borderRadius: '28px', border: '1px solid rgba(226, 232, 240, 0.9)', background: '#ffffff', boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.06)' }}
             >
-              <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)' }}>
-                <MessageSquareIcon size={24} />
+              <div style={{ width: 50, height: 50, borderRadius: '50%', background: 'linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%)', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.25rem', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.15)' }}>
+                <ShieldCheckIcon size={24} />
               </div>
-              <div className="tech-badge tech-badge-navy" style={{ marginBottom: '0.75rem' }}>LANGKAH 03</div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '0.65rem' }}>Pantau Respons Konselor</h3>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>Konselor BK meninjau kronologi dan memberikan arahan serta langkah pendampingan langsung.</p>
+              <div className="tech-font" style={{ fontSize: '0.7rem', fontWeight: 700, color: '#059669', letterSpacing: '0.1em', marginBottom: '0.5rem' }}>LANGKAH 03</div>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.6rem', color: 'var(--text)' }}>Pantau Penanganan</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Cek status verifikasi, tindak lanjut, dan catatan penanganan resmi dari pihak berwenang.
+              </p>
             </SpotlightCard>
           </ScrollReveal>
         </div>
         </div>
       </section>
 
-      {/* Berita / Artikel */}
-      <ArticleSection />
-
-      {/* Emergency Crisis Hotlines */}
-      <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #091225 0%, #172554 100%)' }}>
-        <div className="container">
-        <ScrollReveal delay={0} distance={20}>
-          <div style={{ textAlign: 'center', color: '#ffffff' }}>
-            <ScrollReveal delay={60} distance={12}>
-              <div className="tech-badge tech-badge-glow" style={{ marginBottom: '1rem' }}>
-                <PhoneIcon size={14} />
-                <span>HOTLINE // TANGGAP DARURAT</span>
-              </div>
-            </ScrollReveal>
-            <ScrollReveal delay={120} distance={16}>
-              <h2 style={{ fontSize: '1.85rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.5rem' }}>
-                <ScrollTextReveal text="Butuh Bantuan Mendesak?" delay={140} wordDelay={40} />
-              </h2>
-            </ScrollReveal>
-            <ScrollReveal delay={200} distance={14}>
-              <p style={{ color: '#cbd5e1', fontSize: '0.925rem', maxWidth: '580px', margin: '0 auto 2.25rem', lineHeight: 1.6 }}>
-                Jika kamu atau rekanmu sedang dalam bahaya fisik langsung atau krisis mental berat, hubungi kontak darurat resmi berikut tanpa ragu.
-              </p>
-            </ScrollReveal>
-
-            <ScrollReveal delay={300} distance={20}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1.25rem' }}>
-                <SpotlightCard spotlightColor="rgba(56, 189, 248, 0.2)" style={{ padding: '1.5rem', background: '#ffffff', textAlign: 'center', borderRadius: '22px' }}>
-                  <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>KPAI</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Komisi Perlindungan Anak</div>
-                  <a href="tel:02131901556" className="btn-pill-ghost" style={{ width: '100%', fontSize: '0.85rem', color: '#0f172a' }}>
-                    <PhoneIcon size={14} /> 021-31901556
-                  </a>
-                </SpotlightCard>
-
-                <SpotlightCard spotlightColor="rgba(30, 58, 138, 0.2)" style={{ padding: '1.5rem', background: '#ffffff', textAlign: 'center', borderRadius: '22px' }}>
-                  <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>SAPA 129</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Sahabat Perempuan & Anak</div>
-                  <a href="tel:129" className="btn-pill-primary" style={{ width: '100%', fontSize: '0.85rem' }}>
-                    <PhoneIcon size={14} /> Hubungi 129
-                  </a>
-                </SpotlightCard>
-
-                <SpotlightCard spotlightColor="rgba(16, 185, 129, 0.2)" style={{ padding: '1.5rem', background: '#ffffff', textAlign: 'center', borderRadius: '22px' }}>
-                  <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text)' }}>SEJIWA (Kemenkes)</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Layanan Kesehatan Jiwa</div>
-                  <a href="tel:119" className="btn-pill-ghost" style={{ width: '100%', fontSize: '0.85rem', color: '#0f172a' }}>
-                    <PhoneIcon size={14} /> 119 Ext 8
-                  </a>
-                </SpotlightCard>
-              </div>
-            </ScrollReveal>
-          </div>
-        </ScrollReveal>
-        </div>
-      </section>
-
-      {/* Closing CTA Banner with YouthHeal Logo */}
-      <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #ffffff 0%, #f0f7ff 100%)' }}>
-        <div className="container">
-        <ScrollReveal delay={0} distance={22}>
-          <div style={{ textAlign: 'center' }}
-          >
-            <ScrollReveal delay={60} distance={12}>
-              <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1.5rem', boxShadow: '0 6px 16px rgba(37, 99, 235, 0.3)' }}>
-                <YouthHealLogo size={32} color="#ffffff" accentColor="#93c5fd" />
-              </div>
-            </ScrollReveal>
-            <ScrollReveal delay={120} distance={16}>
-              <h2 style={{ fontSize: '2.15rem', fontWeight: 800, marginBottom: '0.85rem', letterSpacing: '-0.025em', color: 'var(--text)' }}>
-                <ScrollTextReveal text="Siap Mengambil Langkah Pertama Bersama YouthHeal?" delay={140} wordDelay={35} />
-              </h2>
-            </ScrollReveal>
-            <ScrollReveal delay={220} distance={14}>
-              <p style={{ color: 'var(--text-muted)', fontSize: '1.025rem', maxWidth: '540px', margin: '0 auto 2.25rem', lineHeight: 1.7 }}>
-                Identitasmu dilindungi secara mutlak. Setiap suara dan laporan yang kamu kirimkan adalah langkah nyata menuju lingkungan sekolah yang aman bagi semua.
-              </p>
-            </ScrollReveal>
-            <ScrollReveal delay={320} distance={18}>
-              <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <Link href="/report" className="btn-pill-primary" style={{ padding: '0.85rem 2rem', fontSize: '0.95rem' }}>
-                  <FileTextIcon size={18} />
-                  Buat Laporan Anonim Sekarang
-                </Link>
-                <Link href="/track" className="btn-pill-ghost" style={{ padding: '0.85rem 2rem', fontSize: '0.95rem' }}>
-                  <SearchIcon size={18} />
-                  Lacak Status Laporan
-                </Link>
-              </div>
-            </ScrollReveal>
-          </div>
-        </ScrollReveal>
-        </div>
-      </section>
+      <EmergencyContactsWidget />
     </div>
   );
 }

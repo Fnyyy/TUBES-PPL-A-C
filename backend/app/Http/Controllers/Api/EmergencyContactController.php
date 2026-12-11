@@ -15,20 +15,23 @@ class EmergencyContactController extends Controller
         $query = EmergencyContact::query()->active();
 
         if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('phone_number', 'like', "%{$search}%")
-                    ->orWhere('service_type', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
+            $query->searchKeyword((string) $request->input('search'));
         }
 
-        if ($request->filled('service_type')) {
-            $query->byServiceType(trim((string) $request->input('service_type')));
+        if ($request->filled('operational_hours')) {
+            $hoursFilter = trim((string) $request->input('operational_hours'));
+            $query->where('operational_hours', $hoursFilter);
         }
 
-        $contacts = $query->orderBy('name')->orderBy('id')->get();
+        $direction = strtolower((string) $request->input('sort_dir', 'asc')) === 'desc'
+            ? 'desc'
+            : 'asc';
+
+        $contacts = $query
+            ->orderBy('sort_order', $direction)
+            ->orderBy('institution_name', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
         return response()->json([
             'success' => true,
@@ -36,6 +39,7 @@ class EmergencyContactController extends Controller
             'data' => $contacts,
             'meta' => [
                 'total' => $contacts->count(),
+                'twenty_four_hour_count' => $contacts->where('is_twenty_four_hours', true)->count(),
             ],
         ]);
     }
@@ -45,18 +49,11 @@ class EmergencyContactController extends Controller
         $query = EmergencyContact::query();
 
         if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('phone_number', 'like', "%{$search}%")
-                    ->orWhere('service_type', 'like', "%{$search}%")
-                    ->orWhere('operating_hours', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
-            });
+            $query->searchKeyword((string) $request->input('search'));
         }
 
-        if ($request->filled('service_type') && $request->input('service_type') !== 'ALL') {
-            $query->byServiceType(trim((string) $request->input('service_type')));
+        if ($request->filled('operational_hours') && $request->input('operational_hours') !== 'ALL') {
+            $query->where('operational_hours', trim((string) $request->input('operational_hours')));
         }
 
         if ($request->has('is_active') && $request->input('is_active') !== '') {
@@ -65,17 +62,23 @@ class EmergencyContactController extends Controller
                 FILTER_VALIDATE_BOOLEAN,
                 FILTER_NULL_ON_FAILURE
             );
+
             if (!is_null($isActive)) {
                 $query->where('is_active', $isActive);
             }
         }
+
+        $sortBy = in_array($request->input('sort_by'), ['sort_order', 'institution_name', 'id'], true)
+            ? (string) $request->input('sort_by')
+            : 'sort_order';
 
         $direction = strtolower((string) $request->input('sort_dir', 'asc')) === 'desc'
             ? 'desc'
             : 'asc';
 
         $contacts = $query
-            ->orderBy('name', $direction)
+            ->orderBy($sortBy, $direction)
+            ->orderBy('institution_name', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
@@ -89,8 +92,8 @@ class EmergencyContactController extends Controller
                 'total_all' => $allContacts->count(),
                 'total_active' => $allContacts->where('is_active', true)->count(),
                 'total_inactive' => $allContacts->where('is_active', false)->count(),
-                'service_types' => $allContacts
-                    ->pluck('service_type')
+                'operational_hours_list' => $allContacts
+                    ->pluck('operational_hours')
                     ->filter()
                     ->unique()
                     ->values(),
@@ -101,22 +104,28 @@ class EmergencyContactController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            'institution_name' => ['required', 'string', 'min:3', 'max:150'],
             'phone_number' => [
                 'required',
                 'string',
                 'min:3',
-                'max:40',
+                'max:50',
                 'regex:/^[0-9+\-\s()]+$/',
                 'unique:emergency_contacts,phone_number',
             ],
-            'service_type' => ['nullable', 'string', 'max:80'],
-            'operating_hours' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
+            'operational_hours' => ['nullable', 'string', 'max:120'],
+            'sort_order' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
         ], [
+            'institution_name.required' => 'Nama instansi atau kontak darurat wajib diisi.',
+            'institution_name.min' => 'Nama instansi minimal terdiri dari :min karakter.',
+            'institution_name.max' => 'Nama instansi maksimal terdiri dari :max karakter.',
+            'phone_number.required' => 'Nomor kontak darurat wajib diisi.',
             'phone_number.regex' => 'Format nomor kontak hanya boleh berisi angka, spasi, tanda +, -, atau tanda kurung.',
             'phone_number.unique' => 'Nomor kontak darurat tersebut sudah terdaftar.',
+            'sort_order.integer' => 'Urutan tampil harus berupa angka bulat.',
+            'sort_order.min' => 'Urutan tampil minimal :min.',
         ]);
 
         $normalizedPhone = EmergencyContact::normalizePhone($validated['phone_number']);
@@ -132,25 +141,27 @@ class EmergencyContactController extends Controller
             ], 422);
         }
 
+        $nextSortOrder = isset($validated['sort_order'])
+            ? (int) $validated['sort_order']
+            : ((int) EmergencyContact::query()->max('sort_order') + 1);
+
         $contact = EmergencyContact::create([
-            'name' => trim($validated['name']),
+            'institution_name' => trim($validated['institution_name']),
             'phone_number' => $normalizedPhone,
-            'service_type' => isset($validated['service_type']) && trim($validated['service_type']) !== ''
-                ? trim($validated['service_type'])
-                : 'Layanan Darurat',
-            'operating_hours' => isset($validated['operating_hours']) && trim($validated['operating_hours']) !== ''
-                ? trim($validated['operating_hours'])
-                : '24 Jam',
             'description' => isset($validated['description']) && trim($validated['description']) !== ''
                 ? trim($validated['description'])
                 : null,
+            'operational_hours' => isset($validated['operational_hours']) && trim($validated['operational_hours']) !== ''
+                ? trim($validated['operational_hours'])
+                : '24 Jam',
+            'sort_order' => max(1, $nextSortOrder),
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
         return response()->json([
             'success' => true,
             'message' => 'Kontak darurat berhasil ditambahkan',
-            'data' => $contact,
+            'data' => $contact->fresh(),
         ], 201);
     }
 
@@ -166,26 +177,32 @@ class EmergencyContactController extends Controller
     public function update(Request $request, EmergencyContact $emergencyContact): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'min:3', 'max:120'],
+            'institution_name' => ['sometimes', 'required', 'string', 'min:3', 'max:150'],
             'phone_number' => [
                 'sometimes',
                 'required',
                 'string',
                 'min:3',
-                'max:40',
+                'max:50',
                 'regex:/^[0-9+\-\s()]+$/',
                 Rule::unique('emergency_contacts', 'phone_number')->ignore($emergencyContact->id),
             ],
-            'service_type' => ['nullable', 'string', 'max:80'],
-            'operating_hours' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:500'],
+            'operational_hours' => ['nullable', 'string', 'max:120'],
+            'sort_order' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['nullable', 'boolean'],
         ], [
+            'institution_name.required' => 'Nama instansi tidak boleh kosong saat diperbarui.',
+            'institution_name.min' => 'Nama instansi minimal terdiri dari :min karakter.',
+            'institution_name.max' => 'Nama instansi maksimal terdiri dari :max karakter.',
+            'phone_number.required' => 'Nomor kontak darurat tidak boleh kosong saat diperbarui.',
             'phone_number.regex' => 'Format nomor kontak hanya boleh berisi angka, spasi, tanda +, -, atau tanda kurung.',
+            'sort_order.integer' => 'Urutan tampil harus berupa angka bulat.',
+            'sort_order.min' => 'Urutan tampil minimal :min.',
         ]);
 
-        if (array_key_exists('name', $validated)) {
-            $emergencyContact->name = trim($validated['name']);
+        if (array_key_exists('institution_name', $validated)) {
+            $emergencyContact->institution_name = trim($validated['institution_name']);
         }
 
         if (array_key_exists('phone_number', $validated)) {
@@ -205,22 +222,18 @@ class EmergencyContactController extends Controller
             $emergencyContact->phone_number = $normalizedPhone;
         }
 
-        if (array_key_exists('service_type', $validated)) {
-            $emergencyContact->service_type = !empty($validated['service_type'])
-                ? trim($validated['service_type'])
-                : 'Layanan Darurat';
-        }
-
-        if (array_key_exists('operating_hours', $validated)) {
-            $emergencyContact->operating_hours = !empty($validated['operating_hours'])
-                ? trim($validated['operating_hours'])
-                : '24 Jam';
-        }
-
         if (array_key_exists('description', $validated)) {
-            $emergencyContact->description = !is_null($validated['description']) && trim($validated['description']) !== ''
-                ? trim($validated['description'])
-                : null;
+            $trimmedDesc = trim((string) ($validated['description'] ?? ''));
+            $emergencyContact->description = $trimmedDesc !== '' ? $trimmedDesc : null;
+        }
+
+        if (array_key_exists('operational_hours', $validated)) {
+            $trimmedHours = trim((string) ($validated['operational_hours'] ?? ''));
+            $emergencyContact->operational_hours = $trimmedHours !== '' ? $trimmedHours : '24 Jam';
+        }
+
+        if (array_key_exists('sort_order', $validated) && !is_null($validated['sort_order'])) {
+            $emergencyContact->sort_order = max(1, (int) $validated['sort_order']);
         }
 
         if (array_key_exists('is_active', $validated)) {
@@ -232,7 +245,7 @@ class EmergencyContactController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Kontak darurat berhasil diperbarui',
-            'data' => $emergencyContact,
+            'data' => $emergencyContact->fresh(),
         ]);
     }
 
@@ -246,7 +259,7 @@ class EmergencyContactController extends Controller
             'message' => $emergencyContact->is_active
                 ? 'Kontak darurat berhasil diaktifkan'
                 : 'Kontak darurat berhasil dinonaktifkan',
-            'data' => $emergencyContact,
+            'data' => $emergencyContact->fresh(),
         ]);
     }
 
