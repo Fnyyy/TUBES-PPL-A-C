@@ -100,3 +100,28 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/admin/tags/{tag}', [TagController::class, 'update']);
     Route::delete('/admin/tags/{tag}', [TagController::class, 'destroy']);
 });
+
+// Admin announcement management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+
+    // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
+    Route::apiResource('categories', CategoryController::class);
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
+    Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']); // [PBI-05]
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']); // [PBI-05]
+    Route::apiResource('emergency-contacts', EmergencyContactController::class);
+});
+
+// Admin FAQ Management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs', [FaqController::class, 'store']);
+    Route::get('/faqs/{faq}', [FaqController::class, 'show']);
+    Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+    Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
+});

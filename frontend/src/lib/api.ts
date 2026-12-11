@@ -1,8 +1,11 @@
-const API_BASE = '/api';
+const API_BASE = "/api";
 
 type FetchOptions = RequestInit & { params?: Record<string, string | number> };
 
-async function request<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+async function request<T>(
+  endpoint: string,
+  options: FetchOptions = {},
+): Promise<T> {
   const { params, ...init } = options;
   let url = `${API_BASE}${endpoint}`;
 
@@ -13,13 +16,18 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
     url += `?${query}`;
   }
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('youtheal_token') : null;
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("youtheal_token")
+      : null;
 
   const res = await fetch(url, {
     headers: {
-      Accept: 'application/json',
+      Accept: "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(!(init.body instanceof FormData) && { 'Content-Type': 'application/json' }),
+      ...(!(init.body instanceof FormData) && {
+        "Content-Type": "application/json",
+      }),
       ...init.headers,
     },
     ...init,
@@ -460,7 +468,7 @@ export type TrackResult = {
   category: string;
   severity: string | null;
   description: string;
-  status: 'Pending' | 'Investigating' | 'Ditanggapi';
+  status: "Pending" | "Investigating" | "Ditanggapi";
   incident_date: string | null;
   incident_location: string | null;
   created_at: string;
@@ -477,7 +485,7 @@ export type DashboardReport = {
   incident_location: string | null;
   description: string;
   photo_path: string | null;
-  status: 'Pending' | 'Investigating' | 'Ditanggapi';
+  status: "Pending" | "Investigating" | "Ditanggapi";
   created_at: string;
   // PBI-01: kanal pelaporan
   source?: ReportSource;
@@ -486,8 +494,7 @@ export type DashboardReport = {
   responses?: ReportResponseItem[];
 };
 
-export type ReportSource = 'public' | 'school';
-export type ReportSort = 'priority' | 'latest';
+export type ReportSource = "public" | "school";
 
 export type DashboardReportFilters = {
   status?: string;
@@ -574,8 +581,12 @@ export type User = {
   role: string;
 };
 
-export type AnnouncementCategory = 'kampanye' | 'sekolah' | 'mitra' | 'umum';
-export type AnnouncementStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+export type AnnouncementCategory = "kampanye" | "sekolah" | "mitra" | "umum";
+export type AnnouncementStatus =
+  | "active"
+  | "scheduled"
+  | "expired"
+  | "inactive";
 
 export type Announcement = {
   id: number;
@@ -599,7 +610,7 @@ export type SoalKuis = {
   pilihan_b: string;
   bobot_a: number;
   bobot_b: number;
-  status: 'aktif' | 'nonaktif';
+  status: "aktif" | "nonaktif";
   urutan: number;
   kuisrekomendasi_id: number | null;
   created_at?: string;
@@ -622,12 +633,12 @@ export type SoalKuisInput = {
   pilihan_b: string;
   bobot_a: number;
   bobot_b: number;
-  status: 'aktif' | 'nonaktif';
+  status: "aktif" | "nonaktif";
   urutan: number;
 };
 
 export type QuizSubmitPayload =
-  | { answers: { id_soal: number; pilihan: 'a' | 'b' }[] }
+  | { answers: { id_soal: number; pilihan: "a" | "b" }[] }
   | { skor_total: number; skor_maksimal: number };
 
 export type HasilKuis = {
@@ -646,7 +657,7 @@ export type HasilKuisBreakdown = {
 };
 
 export type HasilKuisStatistik = {
-  period: 'week' | 'month' | 'all';
+  period: "week" | "month" | "all";
   total: number;
   breakdown: HasilKuisBreakdown[];
   data: HasilKuis[];
@@ -689,13 +700,13 @@ export function extractApiError(err: unknown): string {
     if (first) return first;
   }
 
-  return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+  return apiErr?.data?.message || "Terjadi kesalahan. Silakan coba lagi.";
 }
 
 export type CounselorAccount = {
   id: number;
   user_id: number;
-  account_type: 'counselor' | 'partner_staff';
+  account_type: "counselor" | "partner_staff";
   institution: string;
   license_number: string | null;
   availability: string[] | null;
