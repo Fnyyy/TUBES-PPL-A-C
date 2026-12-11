@@ -1,10 +1,13 @@
-const API_BASE = '/api';
+const API_BASE = "/api";
 
 type FetchOptions = RequestInit & {
   params?: Record<string, string | undefined>;
 };
 
-async function request<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+async function request<T>(
+  endpoint: string,
+  options: FetchOptions = {},
+): Promise<T> {
   const { params, ...init } = options;
   let url = `${API_BASE}${endpoint}`;
 
@@ -20,7 +23,10 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
     }
   }
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('youtheal_token') : null;
+  const token =
+    typeof window !== "undefined"
+      ? localStorage.getItem("youtheal_token")
+      : null;
 
   const isFormData =
     typeof FormData !== 'undefined' && init.body instanceof FormData;
@@ -57,33 +63,40 @@ export const api = {
   getCategories: () => request<{ id: number; name: string }[]>("/categories"),
 
   // [PBI-16 CREATE] Mood: ambil opsi aktif dari DB (dibutuhkan agar mood picker dinamis)
-  getMoodOptions: () => request<MoodOption[]>('/mood-options'),
+  getMoodOptions: () => request<MoodOption[]>("/mood-options"),
   // [PBI-16 CREATE] Mood: catat log anonim setiap klik mood siswa
   logMood: (mood_option_id: number) =>
-    request<{ message: string }>('/mood-logs', {
-      method: 'POST',
+    request<{ message: string }>("/mood-logs", {
+      method: "POST",
       body: JSON.stringify({ mood_option_id }),
     }),
   // [PBI-16 CREATE] Admin: tambah opsi mood baru
-  adminCreateMoodOption: (data: { label: string; emoji: string; color?: string; sort_order?: number }) =>
-    request<MoodOption>('/admin/mood-options', {
-      method: 'POST',
+  adminCreateMoodOption: (data: {
+    label: string;
+    emoji: string;
+    color?: string;
+    sort_order?: number;
+  }) =>
+    request<MoodOption>("/admin/mood-options", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
   // [PBI-16 READ] Admin/Staff: ambil semua opsi mood (termasuk non-aktif)
-  adminGetMoodOptions: () => request<MoodOption[]>('/admin/mood-options'),
+  adminGetMoodOptions: () => request<MoodOption[]>("/admin/mood-options"),
   // [PBI-16 UPDATE] Admin: edit atau nonaktifkan opsi mood
   adminUpdateMoodOption: (id: number, data: Partial<MoodOption>) =>
     request<MoodOption>(`/admin/mood-options/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(data),
     }),
   // [PBI-16 DELETE] Admin: hapus opsi mood
   adminDeleteMoodOption: (id: number) =>
-    request<{ message: string }>(`/admin/mood-options/${id}`, { method: 'DELETE' }),
+    request<{ message: string }>(`/admin/mood-options/${id}`, {
+      method: "DELETE",
+    }),
   // [PBI-16 READ & UPDATE] Admin/Staff: statistik grafik mood dengan filter tanggal
   getMoodStats: (params?: { start_date?: string; end_date?: string }) =>
-    request<MoodStatsResponse>('/admin/mood-stats', { params }),
+    request<MoodStatsResponse>("/admin/mood-stats", { params }),
 
   submitReport: (data: FormData) =>
     request<{ message: string; tracking_code: string }>("/reports", {
@@ -92,6 +105,9 @@ export const api = {
     }),
   trackReport: (code: string) =>
     request<{ report: TrackResult }>(`/reports/track/${code}`),
+  // PBI-01: daftar sekolah/institusi mitra aktif
+  getInstitutions: () =>
+    request<{ data: PartnerInstitution[] }>("/institutions"),
 
   getArticles: () => request<{ data: Article[]; total: number }>("/articles"),
 
@@ -114,15 +130,21 @@ export const api = {
 
   // Kuis (PBI 13/14)
   getQuizQuestions: () =>
-    request<{ data: SoalKuis[] }>('/kuis/soal', { cache: 'no-store' }),
+    request<{ data: SoalKuis[] }>("/kuis/soal", { cache: "no-store" }),
   submitQuiz: (payload: QuizSubmitPayload) =>
-    request<{ message: string; data: HasilKuis }>('/kuis/submit', {
-      method: 'POST',
+    request<{ message: string; data: HasilKuis }>("/kuis/submit", {
+      method: "POST",
       body: JSON.stringify(payload),
+    }),
+  getPublicRekomendasi: (hasil?: string) =>
+    request<{ data: RekomendasiKuis | null }>("/rekomendasi-kuis", {
+      ...(hasil ? { params: { hasil } } : {}),
+      cache: "no-store",
     }),
 
   // Pengumuman publik & mitra (PBI 19)
-  getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
+  getActiveAnnouncements: () =>
+    request<{ data: Announcement[] }>("/announcements/active"),
 
   // Auth
   login: (email: string, password: string) =>
@@ -135,40 +157,120 @@ export const api = {
 
   // Admin: Soal Kuis (PBI 13)
   getAdminQuizQuestions: () =>
-    request<{ data: SoalKuis[] }>('/admin/soal-kuis', { cache: 'no-store' }),
+    request<{ data: SoalKuis[] }>("/admin/soal-kuis", { cache: "no-store" }),
   createQuizQuestion: (data: SoalKuisInput) =>
-    request<{ message: string; data: SoalKuis }>('/admin/soal-kuis', {
-      method: 'POST',
+    request<{ message: string; data: SoalKuis }>("/admin/soal-kuis", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
   updateQuizQuestion: (id: number, data: Partial<SoalKuisInput>) =>
     request<{ message: string; data: SoalKuis }>(`/admin/soal-kuis/${id}`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify(data),
     }),
   deleteQuizQuestion: (id: number) =>
-    request<{ message: string }>(`/admin/soal-kuis/${id}`, { method: 'DELETE' }),
+    request<{ message: string }>(`/admin/soal-kuis/${id}`, {
+      method: "DELETE",
+    }),
 
   // Admin: Hasil & Statistik Kuis (PBI 14)
-  getAdminQuizStats: (period: 'week' | 'month' | 'all' = 'all') =>
-    request<HasilKuisStatistik>('/admin/hasil-kuis/statistik', {
+  getAdminQuizStats: (period: "week" | "month" | "all" = "all") =>
+    request<HasilKuisStatistik>("/admin/hasil-kuis/statistik", {
       params: { period },
-      cache: 'no-store',
+      cache: "no-store",
     }),
   updateQuizResultCategory: (id: number, kategori_hasil: string) =>
     request<{ message: string; data: HasilKuis }>(`/admin/hasil-kuis/${id}`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify({ kategori_hasil }),
     }),
   deleteQuizResultsBefore: (before: string) =>
-    request<{ message: string; deleted_count: number; before: string }>('/admin/hasil-kuis', {
-      method: 'DELETE',
-      params: { before },
+    request<{ message: string; deleted_count: number; before: string }>(
+      "/admin/hasil-kuis",
+      {
+        method: "DELETE",
+        params: { before },
+      },
+    ),
+
+  // Admin: Pesan Rekomendasi Hasil Kuis (PBI 15)
+  getAdminRekomendasi: () =>
+    request<{ data: RekomendasiKuis[] }>("/admin/rekomendasi-kuis", {
+      cache: "no-store",
+    }),
+  createRekomendasi: (data: RekomendasiKuisInput) =>
+    request<{ message: string; data: RekomendasiKuis }>(
+      "/admin/rekomendasi-kuis",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    ),
+  updateRekomendasi: (id: number, data: Partial<RekomendasiKuisInput>) =>
+    request<{ message: string; data: RekomendasiKuis }>(
+      `/admin/rekomendasi-kuis/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      },
+    ),
+  deleteRekomendasi: (id: number) =>
+    request<{ message: string }>(`/admin/rekomendasi-kuis/${id}`, {
+      method: "DELETE",
     }),
 
   // Dashboard (Staff BK)
-  getDashboardReports: (params?: { status?: string; search?: string }) =>
-    request<{ data: DashboardReport[] }>("/dashboard/reports", { params }),
+  getDashboardReports: (params?: DashboardReportFilters) =>
+    request<PaginatedReports>("/dashboard/reports", { params }),
+  // PBI-01: ringkasan statistik laporan (terbatas sesuai role konselor)
+  getReportSummary: () =>
+    request<ReportSummary>("/dashboard/reports/summary", { cache: "no-store" }),
+  // PBI-01: unduh CSV laporan sesuai filter aktif lewat fetch Bearer (bukan tautan publik)
+  exportReportsCsv: async (
+    params?: Omit<DashboardReportFilters, "page">,
+  ): Promise<Blob> => {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("youtheal_token")
+        : null;
+    const query = new URLSearchParams(
+      Object.entries(params ?? {}).map(([k, v]) => [k, String(v)]),
+    ).toString();
+    const res = await fetch(
+      `${API_BASE}/dashboard/reports/export${query ? `?${query}` : ""}`,
+      {
+        headers: {
+          Accept: "text/csv",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw { status: res.status, data: body };
+    }
+    return res.blob();
+  },
+  // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
+  getReportDetail: (id: number) =>
+    request<{ data: DashboardReport }>(`/reports/${id}`, { cache: "no-store" }),
+  // PBI-02: ambil file bukti lewat endpoint terautentikasi (bukan URL publik)
+  getReportEvidence: async (id: number): Promise<Blob> => {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("youtheal_token")
+        : null;
+    const res = await fetch(`${API_BASE}/reports/${id}/evidence`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw { status: res.status, data: body };
+    }
+    return res.blob();
+  },
   updateReportStatus: (id: number, status: string) =>
     request<{ message: string; report: DashboardReport }>(
       `/reports/${id}/status`,
@@ -177,28 +279,38 @@ export const api = {
         body: JSON.stringify({ status }),
       },
     ),
-  respondToReport: (id: number, message: string) =>
-    request<{ message: string; response: unknown }>(`/reports/${id}/respond`, {
-      method: "POST",
-      body: JSON.stringify({ message }),
-    }),
+  // PBI-03: isInternal = memo rujukan internal (tidak terlihat oleh pelapor)
+  respondToReport: (id: number, message: string, isInternal = false) =>
+    request<{ message: string; response: ReportResponseItem }>(
+      `/reports/${id}/respond`,
+      {
+        method: "POST",
+        body: JSON.stringify({ message, is_internal: isInternal }),
+      },
+    ),
 
   // Admin Announcements
-  getAdminAnnouncements: (params?: { status?: string; search?: string; category?: string }) =>
-    request<{ data: Announcement[] }>('/admin/announcements', { params }),
+  getAdminAnnouncements: (params?: {
+    status?: string;
+    search?: string;
+    category?: string;
+  }) => request<{ data: Announcement[] }>("/admin/announcements", { params }),
   createAnnouncement: (payload: AnnouncementPayload) =>
-    request<{ message: string; data: Announcement }>('/admin/announcements', {
-      method: 'POST',
+    request<{ message: string; data: Announcement }>("/admin/announcements", {
+      method: "POST",
       body: JSON.stringify(payload),
     }),
   updateAnnouncement: (id: number, payload: Partial<AnnouncementPayload>) =>
-    request<{ message: string; data: Announcement }>(`/admin/announcements/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
+    request<{ message: string; data: Announcement }>(
+      `/admin/announcements/${id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      },
+    ),
   deleteAnnouncement: (id: number) =>
     request<{ message: string }>(`/admin/announcements/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
 
   // ==========================================
@@ -209,7 +321,7 @@ export const api = {
     request<{
       message: string;
       data: CounselorAccount[];
-    }>('/v1/counselors'),
+    }>("/v1/counselors"),
 
   getCounselor: (id: number) =>
     request<{
@@ -220,7 +332,7 @@ export const api = {
     name: string;
     email: string;
     password: string;
-    account_type: 'counselor' | 'partner_staff';
+    account_type: "counselor" | "partner_staff";
     institution: string;
     license_number?: string;
     availability?: string[];
@@ -228,8 +340,8 @@ export const api = {
     request<{
       message: string;
       data: CounselorAccount;
-    }>('/v1/counselors', {
-      method: 'POST',
+    }>("/v1/counselors", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
 
@@ -239,17 +351,17 @@ export const api = {
       name: string;
       email: string;
       password: string;
-      account_type: 'counselor' | 'partner_staff';
+      account_type: "counselor" | "partner_staff";
       institution: string;
       license_number: string;
       availability: string[];
-    }>
+    }>,
   ) =>
     request<{
       message: string;
       data: CounselorAccount;
     }>(`/v1/counselors/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(data),
     }),
 
@@ -257,18 +369,44 @@ export const api = {
     request<{
       message: string;
     }>(`/v1/counselors/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
 
-  updateCounselorAvailability: (
-    id: number,
-    availability: string[]
-  ) =>
+  // PBI-01: pengelolaan institusi mitra (Super Admin, permission institutions.manage)
+  getManagedInstitutions: (
+    filters: { search?: string; is_active?: "1" | "0" } = {},
+  ) => {
+    const params: Record<string, string> = {};
+    if (filters.search) params.search = filters.search;
+    if (filters.is_active) params.is_active = filters.is_active;
+    return request<{ data: ManagedInstitution[] }>("/v1/institutions", {
+      params,
+    });
+  },
+
+  createInstitution: (data: InstitutionPayload) =>
+    request<{ data: ManagedInstitution }>("/v1/institutions", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  updateInstitution: (id: number, data: Partial<InstitutionPayload>) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  deactivateInstitution: (id: number) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}/deactivate`, {
+      method: "PATCH",
+    }),
+
+  updateCounselorAvailability: (id: number, availability: string[]) =>
     request<{
       message: string;
       data: CounselorAccount;
     }>(`/v1/counselors/${id}/availability`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify({ availability }),
     }),
 
@@ -281,17 +419,14 @@ export const api = {
       message: string;
       data: RoleAccess[];
       permissions: RolePermission[];
-    }>('/v1/roles'),
+    }>("/v1/roles"),
 
-  updateRolePermissions: (
-    id: number,
-    permissions: number[]
-  ) =>
+  updateRolePermissions: (id: number, permissions: number[]) =>
     request<{
       message: string;
       data: RoleAccess;
     }>(`/v1/roles/${id}/permissions`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify({ permissions }),
     }),
 
@@ -307,7 +442,7 @@ export const api = {
     request<{
       message: string;
       data: ActivityLogPagination;
-    }>('/v1/activity-logs', {
+    }>("/v1/activity-logs", {
       params,
     }),
 
@@ -392,10 +527,13 @@ export const api = {
 
 export type TrackResult = {
   tracking_code: string;
+  // PBI-01: kanal & pihak penangan laporan
+  source?: ReportSource;
+  handled_by?: string;
   category: string;
   severity: string | null;
   description: string;
-  status: 'Pending' | 'Investigating' | 'Ditanggapi';
+  status: "Pending" | "Investigating" | "Ditanggapi";
   incident_date: string | null;
   incident_location: string | null;
   created_at: string;
@@ -412,9 +550,82 @@ export type DashboardReport = {
   incident_location: string | null;
   description: string;
   photo_path: string | null;
-  status: 'Pending' | 'Investigating' | 'Ditanggapi';
+  status: "Pending" | "Investigating" | "Ditanggapi";
   created_at: string;
-  responses?: { id: number; message: string; user?: { name: string }; created_at: string }[];
+  // PBI-01: kanal pelaporan
+  source?: ReportSource;
+  institution_id?: number | null;
+  institution?: { id: number; name: string } | null;
+  responses?: ReportResponseItem[];
+};
+
+export type ReportSource = "public" | "school";
+
+export type DashboardReportFilters = {
+  status?: string;
+  search?: string;
+  source?: ReportSource;
+  severity?: string;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  // PBI-01: 'priority' = darurat dulu, 'latest' = terbaru (default server)
+  sort?: ReportSort;
+};
+
+// PBI-01: bentuk respons paginate() Laravel untuk daftar laporan dashboard
+export type PaginatedReports = {
+  data: DashboardReport[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+};
+
+// PBI-01: ringkasan statistik laporan untuk kartu dashboard
+export type ReportSummary = {
+  total: number;
+  by_status: { Pending: number; Investigating: number; Ditanggapi: number };
+  by_source: { public: number; school: number };
+  by_severity: { Ringan: number; Sedang: number; Parah: number };
+  last_7_days: number;
+};
+
+// PBI-03: tanggapan untuk pelapor atau memo rujukan internal
+export type ReportResponseItem = {
+  id: number;
+  message: string;
+  is_internal?: boolean;
+  user?: { name: string };
+  created_at: string;
+};
+
+// PBI-01: institusi mitra untuk laporan terafiliasi sekolah
+export type PartnerInstitution = {
+  id: number;
+  name: string;
+  institution_type: string;
+};
+
+export type InstitutionType = 'school' | 'university' | 'other';
+
+// PBI-01: institusi mitra untuk halaman pengelolaan (termasuk yang nonaktif)
+export type ManagedInstitution = {
+  id: number;
+  name: string;
+  code: string;
+  institution_type: InstitutionType;
+  address: string | null;
+  is_active: boolean;
+  reports_count?: number;
+};
+
+export type InstitutionPayload = {
+  name: string;
+  code: string;
+  institution_type: InstitutionType;
+  address?: string | null;
+  is_active?: boolean;
 };
 
 export type Article = {
@@ -435,8 +646,12 @@ export type User = {
   role: string;
 };
 
-export type AnnouncementCategory = 'kampanye' | 'sekolah' | 'mitra' | 'umum';
-export type AnnouncementStatus = 'active' | 'scheduled' | 'expired' | 'inactive';
+export type AnnouncementCategory = "kampanye" | "sekolah" | "mitra" | "umum";
+export type AnnouncementStatus =
+  | "active"
+  | "scheduled"
+  | "expired"
+  | "inactive";
 
 export type Announcement = {
   id: number;
@@ -460,7 +675,7 @@ export type SoalKuis = {
   pilihan_b: string;
   bobot_a: number;
   bobot_b: number;
-  status: 'aktif' | 'nonaktif';
+  status: "aktif" | "nonaktif";
   urutan: number;
   kuisrekomendasi_id: number | null;
   created_at?: string;
@@ -483,12 +698,12 @@ export type SoalKuisInput = {
   pilihan_b: string;
   bobot_a: number;
   bobot_b: number;
-  status: 'aktif' | 'nonaktif';
+  status: "aktif" | "nonaktif";
   urutan: number;
 };
 
 export type QuizSubmitPayload =
-  | { answers: { id_soal: number; pilihan: 'a' | 'b' }[] }
+  | { answers: { id_soal: number; pilihan: "a" | "b" }[] }
   | { skor_total: number; skor_maksimal: number };
 
 export type HasilKuis = {
@@ -507,42 +722,36 @@ export type HasilKuisBreakdown = {
 };
 
 export type HasilKuisStatistik = {
-  period: 'week' | 'month' | 'all';
+  period: "week" | "month" | "all";
   total: number;
   breakdown: HasilKuisBreakdown[];
   data: HasilKuis[];
 };
 
-// [PBI-16 CREATE] Tipe opsi mood dari DB
-export type MoodOption = {
+export const KATEGORI_HASIL_OPTIONS = [
+  'Indikasi Kuat Perundungan',
+  'Kemungkinan Konflik Interpersonal',
+] as const;
+
+export type RekomendasiKuis = {
   id: number;
-  label: string;
-  emoji: string;
-  color: string;
-  is_active?: boolean;
-  sort_order?: number;
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
+  created_at?: string;
+  updated_at?: string;
 };
 
-// [PBI-16 READ] Tipe statistik agregat mood
-export type MoodStatItem = {
-  id: number;
-  label: string;
-  emoji: string;
-  color: string;
-  total: number;
-};
-
-export type MoodTrendItem = {
-  date: string;
-  label: string;
-  color: string;
-  total: number;
-};
-
-export type MoodStatsResponse = {
-  summary: MoodStatItem[];
-  trend: MoodTrendItem[];
-  total: number;
+export type RekomendasiKuisInput = {
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
 };
 
 export function extractApiError(err: unknown): string {
@@ -556,13 +765,13 @@ export function extractApiError(err: unknown): string {
     if (first) return first;
   }
 
-  return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+  return apiErr?.data?.message || "Terjadi kesalahan. Silakan coba lagi.";
 }
 
 export type CounselorAccount = {
   id: number;
   user_id: number;
-  account_type: 'counselor' | 'partner_staff';
+  account_type: "counselor" | "partner_staff";
   institution: string;
   license_number: string | null;
   availability: string[] | null;

@@ -13,6 +13,10 @@ use App\Http\Controllers\Api\PeerSupporterController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\SeverityLevelController;
+use App\Http\Controllers\Api\TagController;
+use App\Http\Controllers\Api\InstitutionController;
+use App\Http\Controllers\Api\MoodController;
 use Illuminate\Support\Facades\Route;
 
 // ==========================================
@@ -23,6 +27,7 @@ Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
+Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 
@@ -40,6 +45,23 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PBI-08: Hak akses laporan
     Route::get('/dashboard/reports', [ReportController::class, 'index'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
+    Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-03: detail laporan + riwayat tanggapan untuk konselor
+    Route::get('/reports/{report}', [ReportController::class, 'show'])
+        ->whereNumber('report')
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-02: lihat bukti laporan secara aman
+    Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
     Route::put('/reports/{report}/status', [ReportController::class, 'updateStatus'])
@@ -96,4 +118,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'destroy']);
     });
 
+});
+
+// Admin FAQ Management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs', [FaqController::class, 'store']);
+    Route::get('/faqs/{faq}', [FaqController::class, 'show']);
+    Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+    Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
 });

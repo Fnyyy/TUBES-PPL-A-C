@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { api, extractApiError } from '@/lib/api';
+import type { PartnerInstitution, ReportSource } from '@/lib/api';
 import {
   FileTextIcon,
   UploadIcon,
@@ -14,6 +15,25 @@ import {
 import { SpotlightCard } from '@/components/reactbits/SpotlightCard';
 import YouthHealLogo from '@/components/YouthHealLogo';
 
+// PBI-02: aturan lampiran bukti (harus sama dengan validasi backend)
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EVIDENCE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+
+function validateEvidence(candidate: File): string | null {
+  if (!ALLOWED_EVIDENCE_TYPES.includes(candidate.type)) {
+    return 'Format bukti harus JPG, PNG, WebP, atau PDF.';
+  }
+  if (candidate.size > MAX_EVIDENCE_BYTES) {
+    return 'Ukuran file bukti maksimal 5MB.';
+  }
+  return null;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default function ReportPage() {
   const [categoryId, setCategoryId] = useState('1');
   const [severity, setSeverity] = useState('Sedang');
@@ -22,20 +42,75 @@ export default function ReportPage() {
   const [incidentLocation, setIncidentLocation] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  // PBI-02: pratinjau gambar lokal (tidak diunggah ke mana pun sebelum laporan dikirim)
+  useEffect(() => {
+    if (!file || !file.type.startsWith('image/')) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const selectEvidence = (candidate: File | undefined) => {
+    if (!candidate) return;
+    const problem = validateEvidence(candidate);
+    setFileError(problem);
+    setFile(problem ? null : candidate);
+  };
+
+  const clearEvidence = () => {
+    setFile(null);
+    setFileError(null);
+    const input = document.getElementById('report-file-input') as HTMLInputElement | null;
+    if (input) input.value = '';
+  };
+
+  // PBI-01: tipe pelaporan — umum/independen atau terafiliasi sekolah mitra
+  const [source, setSource] = useState<ReportSource>('public');
+  const [institutionId, setInstitutionId] = useState('');
+  const [institutions, setInstitutions] = useState<PartnerInstitution[]>([]);
+  const [institutionsError, setInstitutionsError] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successCode, setSuccessCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const categories = [
+  // Fallback bila API kategori belum dapat diakses.
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([
     { id: '1', name: 'Perundungan Fisik' },
     { id: '2', name: 'Perundungan Verbal' },
     { id: '3', name: 'Cyberbullying (Digital)' },
     { id: '4', name: 'Perundungan Sosial / Relasional' },
     { id: '5', name: 'Pelecehan Seksual' },
     { id: '6', name: 'Lainnya' },
-  ];
+  ]);
+
+  // PBI-01: kategori diambil dari database agar id selalu sesuai dengan backend.
+  useEffect(() => {
+    api
+      .getCategories()
+      .then((rows) => {
+        if (rows.length === 0) return;
+        const mapped = rows.map((c) => ({ id: String(c.id), name: c.name }));
+        setCategories(mapped);
+        setCategoryId((current) => (mapped.some((c) => c.id === current) ? current : mapped[0].id));
+      })
+      .catch(() => {
+        // tetap memakai daftar fallback
+      });
+
+    api
+      .getInstitutions()
+      .then((res) => setInstitutions(res.data))
+      .catch(() => setInstitutionsError(true));
+  }, []);
 
   const severities = [
     { value: 'Ringan', desc: 'Bercanda kasar, ejekan verbal sesekali' },
@@ -49,11 +124,17 @@ export default function ReportPage() {
       setError('Deskripsi kejadian harus berisi minimal 30 karakter agar dapat ditelaah dengan baik.');
       return;
     }
+    if (source === 'school' && !institutionId) {
+      setError('Pilih sekolah/institusi mitra tujuan laporan, atau ubah tipe pelaporan menjadi Umum.');
+      return;
+    }
 
     setLoading(true);
     setError(null);
 
     const formData = new FormData();
+    formData.append('source', source);
+    if (source === 'school') formData.append('institution_id', institutionId);
     formData.append('category_id', categoryId);
     formData.append('severity', severity);
     if (perpetrator.trim()) formData.append('perpetrator_name', perpetrator.trim());
@@ -66,8 +147,15 @@ export default function ReportPage() {
       const res = await api.submitReport(formData);
       setSuccessCode(res.tracking_code);
     } catch (err: unknown) {
-      const apiErr = err as { status?: number; data?: { message?: string } };
-      setError(apiErr?.data?.message || 'Gagal mengirim laporan. Pastikan koneksi server tersedia.');
+      const apiErr = err as { status?: number };
+      // Tampilkan pesan validasi spesifik dari server (mis. ukuran bukti, tanggal kejadian).
+      setError(
+        apiErr?.status === 422
+          ? extractApiError(err)
+          : !apiErr?.status
+            ? 'Gagal mengirim laporan. Pastikan koneksi server tersedia.'
+            : extractApiError(err),
+      );
     } finally {
       setLoading(false);
     }
@@ -136,6 +224,7 @@ export default function ReportPage() {
                 setPerpetrator('');
                 setIncidentLocation('');
                 setFile(null);
+                setFileError(null);
               }}
               className="btn btn-secondary"
             >
@@ -153,8 +242,70 @@ export default function ReportPage() {
             </div>
           )}
 
-          {/* Kategori */}
+          {/* PBI-01: Tipe Pelaporan */}
           <div className="form-group">
+            <label className="form-label">Tipe Pelaporan</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
+              {[
+                { value: 'public' as const, title: 'Umum / Independen', desc: 'Ditangani konselor publik YouthHeal' },
+                { value: 'school' as const, title: 'Afiliasi Sekolah / Kampus Mitra', desc: 'Diteruskan ke Guru BK institusi terpilih' },
+              ].map((opt) => (
+                <label
+                  key={opt.value}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-sm)',
+                    border: `1px solid ${source === opt.value ? 'var(--primary)' : 'var(--border)'}`,
+                    background: source === opt.value ? 'var(--primary-subtle)' : 'var(--bg-card)',
+                    cursor: 'pointer',
+                    transition: 'var(--transition)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <input
+                      type="radio"
+                      name="source"
+                      value={opt.value}
+                      checked={source === opt.value}
+                      onChange={() => setSource(opt.value)}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{opt.title}</span>
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{opt.desc}</span>
+                </label>
+              ))}
+            </div>
+
+            {source === 'school' && (
+              <div style={{ marginTop: '0.85rem' }}>
+                <select
+                  className="form-input"
+                  value={institutionId}
+                  onChange={(e) => setInstitutionId(e.target.value)}
+                  required
+                  aria-label="Sekolah atau institusi mitra"
+                >
+                  <option value="">-- Pilih sekolah / kampus mitra --</option>
+                  {institutions.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name}
+                    </option>
+                  ))}
+                </select>
+                {institutionsError && (
+                  <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: '0.35rem' }}>
+                    Daftar institusi mitra gagal dimuat. Kamu tetap bisa melapor sebagai Umum.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Kategori */}
+          <div className="form-group" style={{ marginTop: '1.5rem' }}>
             <label className="form-label">Kategori Perundungan</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.65rem' }}>
               {categories.map((cat) => (
@@ -291,35 +442,78 @@ export default function ReportPage() {
               Lampiran Bukti Tangkapan Layar / Foto <span className="form-label-optional">(Opsional)</span>
             </label>
             <div
+              role="button"
+              tabIndex={0}
+              aria-label="Unggah bukti: klik atau seret file ke area ini"
               style={{
-                border: '2px dashed var(--border-strong)',
+                border: `2px dashed ${dragActive ? 'var(--primary)' : 'var(--border-strong)'}`,
                 borderRadius: 'var(--radius-sm)',
                 padding: '1.5rem',
                 textAlign: 'center',
-                background: 'var(--bg-elevated)',
+                background: dragActive ? 'var(--primary-subtle)' : 'var(--bg-elevated)',
                 cursor: 'pointer',
+                transition: 'var(--transition)',
               }}
               onClick={() => document.getElementById('report-file-input')?.click()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  document.getElementById('report-file-input')?.click();
+                }
+              }}
+              // PBI-02: dukungan drag & drop file bukti
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragActive(false);
+                selectEvidence(e.dataTransfer.files?.[0]);
+              }}
             >
               <input
                 type="file"
                 id="report-file-input"
                 style={{ display: 'none' }}
-                accept="image/*"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setFile(e.target.files[0]);
-                  }
-                }}
+                accept={ALLOWED_EVIDENCE_TYPES.join(',')}
+                onChange={(e) => selectEvidence(e.target.files?.[0])}
               />
               <UploadIcon size={24} style={{ color: 'var(--text-muted)', marginBottom: '0.5rem' }} />
               <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-                {file ? file.name : 'Pilih file tangkapan layar atau seret ke sini'}
+                {file ? `${file.name} (${formatBytes(file.size)})` : 'Pilih file tangkapan layar atau seret ke sini'}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
-                Format didukung: PNG, JPG, JPEG (Maks. 5MB)
+                Format didukung: PNG, JPG, WebP, PDF (Maks. 5MB)
               </div>
             </div>
+            {fileError && (
+              <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginTop: '0.4rem' }}>{fileError}</p>
+            )}
+            {previewUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- blob URL lokal, bukan aset statis
+              <img
+                src={previewUrl}
+                alt="Pratinjau bukti yang akan dikirim"
+                style={{ marginTop: '0.75rem', maxHeight: 160, maxWidth: '100%', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', objectFit: 'contain' }}
+              />
+            )}
+            {file && !previewUrl && file.type === 'application/pdf' && (
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+                Dokumen PDF terlampir: <strong>{file.name}</strong>
+              </p>
+            )}
+            {file && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={clearEvidence}
+                style={{ marginTop: '0.5rem', fontSize: '0.775rem', padding: '0.35rem 0.75rem' }}
+              >
+                Hapus lampiran
+              </button>
+            )}
           </div>
 
           <button
