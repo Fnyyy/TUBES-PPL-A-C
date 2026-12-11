@@ -2,35 +2,39 @@
 
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AnnouncementController;
+use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CounselorController;
-use App\Http\Controllers\Api\ReportController;
-use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
-use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
+use App\Http\Controllers\Api\MoodController;
+use App\Http\Controllers\Api\PeerSupporterController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
 use Illuminate\Support\Facades\Route;
 
-// Public routes
+// ==========================================
+// PUBLIC ROUTES
+// ==========================================
+
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
-Route::get('/announcements/active', [AnnouncementController::class, 'active']);
-Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
-Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 
-// [PBI-16 CREATE] Public mood routes
-Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
-Route::post('/mood-logs', [MoodController::class, 'log']);             // Log anonim setiap klik mood siswa
+// PBI-22: Pendaftaran Peer Supporter
+Route::post('/v1/peer-supporters', [PeerSupporterController::class, 'store']);
 
-// Protected routes (staff only)
+// ==========================================
+// PROTECTED ROUTES
+// ==========================================
+
 Route::middleware('auth:sanctum')->group(function () {
+
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
@@ -44,26 +48,25 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports/{report}/respond', [ReportController::class, 'respond'])
         ->middleware('permission:reports.public.manage,reports.school.manage');
 
-    // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik Agregat
+    // PBI-16: Kelola Opsi Mood & Statistik
     Route::get('/admin/mood-options', [MoodController::class, 'index']);
     Route::post('/admin/mood-options', [MoodController::class, 'store']);
     Route::put('/admin/mood-options/{moodOption}', [MoodController::class, 'update']);
     Route::delete('/admin/mood-options/{moodOption}', [MoodController::class, 'destroy']);
     Route::get('/admin/mood-stats', [MoodController::class, 'stats']);
 
-    // CRUD soal kuis (PBI 13)
+    // PBI-13: CRUD Soal Kuis
     Route::get('/admin/soal-kuis', [SoalKuisController::class, 'index']);
     Route::post('/admin/soal-kuis', [SoalKuisController::class, 'store']);
     Route::patch('/admin/soal-kuis/{soalKuis}', [SoalKuisController::class, 'update']);
     Route::delete('/admin/soal-kuis/{soalKuis}', [SoalKuisController::class, 'destroy']);
 
-    // Riwayat & Statistik Hasil Kuis (PBI 14)
+    // PBI-14: Riwayat & Statistik Hasil Kuis
     Route::get('/admin/hasil-kuis/statistik', [HasilKuisController::class, 'statistik']);
     Route::patch('/admin/hasil-kuis/{hasilKuis}', [HasilKuisController::class, 'update']);
     Route::delete('/admin/hasil-kuis', [HasilKuisController::class, 'destroyBefore']);
 
-    // PBI-07: CRUD Akun Konselor dan Staf Mitra
-    // Hanya Super Admin yang mempunyai accounts.manage.
+    // PBI-07: Manajemen Akun Konselor dan Staf Mitra
     Route::middleware('permission:accounts.manage')->group(function () {
         Route::get('/v1/counselors', [CounselorController::class, 'index']);
         Route::post('/v1/counselors', [CounselorController::class, 'store']);
@@ -74,26 +77,23 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // PBI-08: Manajemen Role dan Hak Akses
-    // Hanya pengguna dengan permission roles.manage yang dapat mengakses.
     Route::middleware('permission:roles.manage')->group(function () {
         Route::get('/v1/roles', [RoleController::class, 'index']);
-
-        Route::put('/v1/roles/{id}/permissions', [
-            RoleController::class,
-            'updatePermissions'
-        ]);
-
-        // PBI-09: Riwayat Aktivitas
-        Route::middleware('permission:activity_logs.view')->group(function () {
-            Route::get('/v1/activity-logs', [ActivityLogController::class, 'index']);
-        });
+        Route::put('/v1/roles/{id}/permissions', [RoleController::class, 'updatePermissions']);
     });
-});
 
-// Admin announcement management
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
-    Route::get('/announcements', [AnnouncementController::class, 'index']);
-    Route::post('/announcements', [AnnouncementController::class, 'store']);
-    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
-    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+    // PBI-09: Riwayat Aktivitas
+    Route::middleware('permission:activity_logs.view')->group(function () {
+        Route::get('/v1/activity-logs', [ActivityLogController::class, 'index']);
+    });
+
+    // PBI-22: CRUD Program Duta / Peer Supporter
+    Route::middleware('permission:accounts.manage')->group(function () {
+        Route::get('/v1/peer-supporters', [PeerSupporterController::class, 'index']);
+        Route::get('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'show']);
+        Route::put('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'update']);
+        Route::patch('/v1/peer-supporters/{id}/status', [PeerSupporterController::class, 'updateStatus']);
+        Route::delete('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'destroy']);
+    });
+
 });
