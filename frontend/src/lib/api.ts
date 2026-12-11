@@ -2,6 +2,22 @@ const API_BASE = '/api';
 
 type FetchOptions = RequestInit & { params?: Record<string, string | number> };
 
+export type ApiErrorBody = {
+  message?: string;
+  errors?: Record<string, string | string[]>;
+};
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly data: ApiErrorBody | null,
+    message = data?.message || 'Terjadi kesalahan. Silakan coba lagi.',
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function request<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { params, ...init } = options;
   let url = `${API_BASE}${endpoint}`;
@@ -15,22 +31,49 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('youtheal_token') : null;
 
-  const res = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(!(init.body instanceof FormData) && { 'Content-Type': 'application/json' }),
-      ...init.headers,
-    },
-    ...init,
-  });
-
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw { status: res.status, data: body };
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(!(init.body instanceof FormData) && { 'Content-Type': 'application/json' }),
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, null, 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.');
   }
 
-  return res.json();
+  const responseText = await res.text();
+  const contentType = res.headers.get('content-type') || '';
+  let body: unknown = null;
+  if (responseText) {
+    if (contentType.includes('application/json') || contentType.includes('+json')) {
+      try {
+        body = JSON.parse(responseText);
+      } catch {
+        body = null;
+      }
+    }
+  }
+
+  if (!res.ok) {
+    const errorBody = isApiErrorBody(body) ? body : null;
+    throw new ApiError(res.status, errorBody);
+  }
+
+  if (res.status === 204 || !responseText) return undefined as T;
+  if (body === null) throw new ApiError(res.status, null, 'Server mengirim respons yang tidak valid.');
+  return body as T;
+}
+
+function isApiErrorBody(value: unknown): value is ApiErrorBody {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (candidate.message === undefined || typeof candidate.message === 'string')
+    && (candidate.errors === undefined || typeof candidate.errors === 'object' && candidate.errors !== null);
 }
 
 export type ArticlePayload = {
@@ -115,7 +158,7 @@ export const api = {
   getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
 
   // Testimoni / Cerita Keberhasilan (PBI 20)
-  getTestimonials: () => request<{ data: Testimonial[] }>('/testimonials', { cache: 'no-store' }),
+  getTestimonials: () => request<TestimonialListResponse>('/testimonials', { cache: 'no-store' }),
 
   // Auth
   login: (email: string, password: string) =>
@@ -216,14 +259,14 @@ export const api = {
 
   // Staff Testimonials (PBI 20)
   getStaffTestimonials: (params?: { search?: string; trash?: number }) =>
-    request<{ data: Testimonial[] }>('/staff/testimonials', { params, cache: 'no-store' }),
+    request<TestimonialListResponse>('/staff/testimonials', { params, cache: 'no-store' }),
   createTestimonial: (payload: TestimonialPayload) =>
-    request<{ message: string; data: Testimonial }>('/staff/testimonials', {
+    request<TestimonialMutationResponse>('/staff/testimonials', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   updateTestimonial: (id: number, payload: Partial<TestimonialPayload>) =>
-    request<{ message: string; data: Testimonial }>(`/staff/testimonials/${id}`, {
+    request<TestimonialMutationResponse>(`/staff/testimonials/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
@@ -232,7 +275,7 @@ export const api = {
       method: 'DELETE',
     }),
   restoreTestimonial: (id: number) =>
-    request<{ message: string; data: Testimonial }>(`/staff/testimonials/${id}/restore`, {
+    request<TestimonialMutationResponse>(`/staff/testimonials/${id}/restore`, {
       method: 'POST',
     }),
 
@@ -536,6 +579,15 @@ export type AnnouncementPayload = {
 
 export type TestimonialStatus = 'published' | 'scheduled' | 'draft';
 
+export type TestimonialListResponse = {
+  data: Testimonial[];
+};
+
+export type TestimonialMutationResponse = {
+  message: string;
+  data: Testimonial;
+};
+
 export type Testimonial = {
   id: number;
   author_alias: string;
@@ -628,17 +680,16 @@ export type MoodStatsResponse = {
 };
 
 export function extractApiError(err: unknown): string {
-  const apiErr = err as {
-    status?: number;
-    data?: { message?: string; errors?: Record<string, string[]> };
-  };
+  const apiErr = err as { status?: number; data?: ApiErrorBody | null; message?: string };
 
   if (apiErr?.data?.errors) {
-    const first = Object.values(apiErr.data.errors).flat()[0];
+    const first = Object.values(apiErr.data.errors)
+      .flatMap((messages) => Array.isArray(messages) ? messages : [messages])
+      .find((message): message is string => typeof message === 'string' && message.length > 0);
     if (first) return first;
   }
 
-  return apiErr?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
+  return apiErr?.data?.message || apiErr?.message || 'Terjadi kesalahan. Silakan coba lagi.';
 }
 
 export type CounselorAccount = {
