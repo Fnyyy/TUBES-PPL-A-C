@@ -16,18 +16,21 @@ Cloning & modern redesign dari [youtheal-new.vercel.app](https://youtheal-new.ve
    - Pengecekan panjang deskripsi realtime (minimal 30 karakter, maksimal 2000 karakter).
    - Unggah bukti JPG, PNG, WebP, atau PDF (maks. 5MB) lewat klik atau drag & drop, dengan pratinjau. File disimpan privat.
    - Pembuatan otomatis **Kode Tiket Unik 6-Karakter** (disimpan pelapor untuk pelacakan).
+   - Kategori hanya yang aktif; endpoint kirim dan lacak dibatasi laju untuk mencegah spam/penebakan kode.
 
 2. **Lacak Status dengan Debounce (`/track`)**
    - Debounce search (500ms): Otomatis memicu pencarian API saat mengetik kode tiket tanpa membebani server.
    - Menampilkan status realtime (*Pending*, *Investigating*, *Ditanggapi*).
-   - Timeline respon dan arahan perlindungan dari konselor/guru BK.
+   - Timeline respon dan arahan perlindungan dari konselor/guru BK. Memo rujukan internal tidak pernah ditampilkan ke pelapor.
 
 3. **Portal Khusus Guru BK / Konselor (`/login` & `/dashboard`)**
    - Autentikasi berbasis token Sanctum.
    - Filter status, kanal (Publik / Sekolah Mitra), urgensi, dan pencarian dengan debounce.
    - Akses laporan dibatasi per role (Super Admin, Konselor Publik, Admin/Guru BK sekolah mitra).
    - Modal telaah kronologi, penampil bukti aman, riwayat tindak lanjut, pembaruan status, tanggapan ke pelapor, dan memo rujukan internal.
-   - Detail API & pengujian: lihat [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
+   - Ringkasan statistik, urutan prioritas laporan darurat, ekspor CSV, dan pengelolaan institusi mitra.
+   - Audit trail aksi tindak lanjut di `/dashboard/activity-logs`.
+   - Daftar endpoint lengkap & pengujian: lihat [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
 
 4. **Screener Cepat & Refleksi Emosional**
    - Kuis 3-pertanyaan untuk deteksi dini pola perundungan vs konflik interpersonal biasa.
@@ -141,6 +144,21 @@ Buka **Terminal Baru (Split Terminal)** di VS Code/Antigravity:
 
 4. **Buka di Browser**:
    Kunjungi [http://localhost:3000](http://localhost:3000)
+
+---
+
+### ✅ Menjalankan Test
+
+```bash
+cd backend
+php artisan migrate:fresh --seed --force
+php vendor/bin/phpunit          # feature test (SQLite in-memory)
+
+cd ../frontend
+npm run build                   # type-check + build produksi
+```
+
+Browser test Dusk (`backend/tests/Browser`) butuh Chrome dan kedua server aktif; jalankan `php artisan dusk`. Detail cakupan test modul pelaporan ada di [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
 
 ---
 

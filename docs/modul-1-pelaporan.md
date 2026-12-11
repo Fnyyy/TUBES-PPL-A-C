@@ -23,16 +23,44 @@ Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul
 4. Konselor mengubah status dan mengirim tanggapan, atau menyimpan memo internal yang tidak terlihat oleh pelapor.
 5. Pelapor memantau di `/track` dengan kode tiket: status, pihak penangan, dan tanggapan non-internal.
 
+## Fitur final Sprint 2
+
+- Pelaporan anonim Umum / Sekolah Mitra dengan kode tiket 6 karakter dan lacak tiket (PBI-01).
+- Bukti JPG/PNG/WebP/PDF ≤ 5MB, disimpan privat, dilihat lewat endpoint terautentikasi sesuai cakupan role (PBI-02).
+- Dashboard konselor: filter, pencarian, urutan prioritas darurat, ringkasan statistik, ekspor CSV, kelola institusi mitra (PBI-01).
+- Tindak lanjut: status, tanggapan ke pelapor, memo internal, riwayat, dan audit trail (PBI-03).
+- Pengamanan: akses per role (laporan di luar cakupan = `404`), throttle endpoint publik, id non-numerik = `404`, log aktivitas tanpa isi pesan.
+
 ## Endpoint API
+
+Ringkasan seluruh endpoint modul ini. `Auth` = Bearer token Sanctum.
+
+| Method | Endpoint | Auth / Permission | Fungsi |
+|---|---|---|---|
+| `GET` | `/api/categories` | publik | Kategori |
+| `GET` | `/api/institutions` | publik | Institusi mitra aktif |
+| `POST` | `/api/reports` | publik (throttle 20/mnt) | Kirim laporan |
+| `GET` | `/api/reports/track/{code}` | publik (throttle 30/mnt) | Lacak tiket |
+| `GET` | `/api/dashboard/reports` | `reports.*.view` | Daftar + filter + pagination 15 |
+| `GET` | `/api/dashboard/reports/summary` | `reports.*.view` | Ringkasan statistik |
+| `GET` | `/api/dashboard/reports/export` | `reports.*.view` | Ekspor CSV |
+| `GET` | `/api/reports/{id}` | `reports.*.view` | Detail + riwayat tanggapan |
+| `GET` | `/api/reports/{id}/evidence` | `reports.*.view` | File bukti |
+| `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | Ubah status |
+| `POST` | `/api/reports/{id}/respond` | `reports.*.manage` | Tanggapan / memo internal |
+| `GET` | `/api/v1/activity-logs` | `activity_logs.view` | Audit trail (lihat `/dashboard/activity-logs`) |
+| `GET/POST/PUT/PATCH` | `/api/v1/institutions[...]` | `institutions.manage` | Kelola institusi mitra |
+
+Rincian per kelompok:
 
 ### Publik
 
 | Method | Endpoint | Keterangan |
 |---|---|---|
-| `GET` | `/api/categories` | Daftar kategori perundungan |
+| `GET` | `/api/categories` | Daftar kategori perundungan, dibungkus `{success, data}`. Form `/report` hanya menampilkan yang `is_active`. |
 | `GET` | `/api/institutions` | Institusi mitra aktif (`id`, `name`, `institution_type`) |
-| `POST` | `/api/reports` | Kirim laporan (multipart). Field: `source` (`public`/`school`), `institution_id`, `category_id`, `severity` (`Ringan`/`Sedang`/`Parah`), `perpetrator_name`, `incident_date`, `incident_location`, `description` (30–2000), `photo` (jpg/png/webp/pdf ≤ 5MB) |
-| `GET` | `/api/reports/track/{code}` | Lacak tiket (tidak peka huruf besar/kecil). Tanggal dalam ISO 8601. Memo internal tidak disertakan. |
+| `POST` | `/api/reports` | Kirim laporan (multipart). Field: `source` (`public`/`school`), `institution_id`, `category_id`, `severity` (`Ringan`/`Sedang`/`Parah`), `perpetrator_name`, `incident_date`, `incident_location`, `description` (30–2000), `photo` (jpg/png/webp/pdf ≤ 5MB). `category_id` harus kategori aktif. Dibatasi 20 permintaan/menit per IP (`429`). |
+| `GET` | `/api/reports/track/{code}` | Lacak tiket (tidak peka huruf besar/kecil). Tanggal dalam ISO 8601. Memo internal, nama pelaku, dan path bukti tidak disertakan. Dibatasi 30 permintaan/menit per IP (`429`) agar kode tiket tidak bisa ditebak. |
 
 ### Konselor (Bearer token Sanctum)
 
@@ -104,17 +132,27 @@ Laporan di luar cakupan role selalu mengembalikan `404`, sehingga keberadaannya 
 
 ```bash
 cd backend
+cp .env.example .env   # set DB_CONNECTION=sqlite dan DB_DATABASE=<path>/database/database.sqlite
+composer install && php artisan key:generate
+php artisan migrate:fresh --seed --force
 php vendor/bin/phpunit
+
+cd ../frontend && npm ci && npm run build
 ```
 
 Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database lokal tidak tersentuh.
 
 | File | Cakupan |
 |---|---|
-| `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, afiliasi sekolah, daftar institusi |
+| `tests/Feature/ReportLifecycleTest.php` | Alur end-to-end: kirim laporan sekolah + bukti, isolasi dashboard antar sekolah, buka bukti, memo + tanggapan, ubah status, lacak tiket tanpa memo internal, audit trail |
+| `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, kategori nonaktif ditolak, afiliasi sekolah, daftar institusi, throttle lacak tiket |
 | `tests/Feature/ReportDashboardTest.php` | Filter (status, pencarian, kanal, urgensi, rentang tanggal `date_from`/`date_to`), pagination, urutan prioritas darurat (`sort`), dan isolasi akses per role |
 | `tests/Feature/ReportSummaryTest.php` | Ringkasan statistik dashboard dan isolasi per role |
 | `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
 | `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |
 | `tests/Feature/ReportExportTest.php` | Ekspor CSV: header/BOM, isolasi role, filter dan sort, kolom sensitif tidak bocor, proteksi formula, log `reports_exported` |
 | `tests/Feature/InstitutionManagementTest.php` | CRUD institusi, validasi kode unik/tipe, `403` tanpa permission, nonaktif soft, dan hilang dari daftar publik |
+
+### Browser test (Laravel Dusk)
+
+`tests/Browser/ReportSubmitTest.php` (`/report`), `TrackReportFoundTest.php` dan `TrackReportNotFoundTest.php` (`/track`) memerlukan Chrome + ChromeDriver, frontend di `http://localhost:3000`, backend di `:8000` dengan database yang sudah di-seed. Test ini tidak ikut `phpunit` (suite `Feature` saja); jalankan dengan `php artisan dusk` bila Chrome tersedia.
