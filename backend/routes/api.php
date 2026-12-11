@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
 use App\Http\Controllers\Api\SeverityLevelController;
+use App\Http\Controllers\Api\TagController;
+use App\Http\Controllers\Api\InstitutionController;
+use App\Http\Controllers\Api\MoodController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -27,6 +30,7 @@ Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
+Route::get('/tags', [TagController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
@@ -88,4 +92,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
     Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
     Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
+
+    // CRUD Kelola Tag Kategori Artikel & FAQ
+    Route::get('/admin/tags', [TagController::class, 'index']);
+    Route::post('/admin/tags', [TagController::class, 'store']);
+    Route::get('/admin/tags/{tag}', [TagController::class, 'show']);
+    Route::patch('/admin/tags/{tag}', [TagController::class, 'update']);
+    Route::delete('/admin/tags/{tag}', [TagController::class, 'destroy']);
 });
