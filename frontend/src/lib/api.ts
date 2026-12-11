@@ -541,6 +541,7 @@ export type Testimonial = {
   author_alias: string;
   content: string;
   published_at: string;
+  publish_at?: string | null;
   status?: TestimonialStatus;
   featured: boolean;
   deleted_at?: string | null;
@@ -553,6 +554,7 @@ export type TestimonialPayload = {
   author_alias: string;
   content: string;
   published_at: string;
+  publish_at?: string;
   featured?: boolean;
   is_draft?: boolean;
 };

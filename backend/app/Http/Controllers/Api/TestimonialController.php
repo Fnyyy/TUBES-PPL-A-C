@@ -4,11 +4,21 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Testimonial;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TestimonialController extends Controller
 {
+    public function __construct()
+    {
+        $connection = DB::connection();
+
+        if ($connection->getDriverName() === 'pgsql') {
+            $connection->statement("SET TIME ZONE 'UTC'");
+        }
+    }
+
     public function publicIndex(): JsonResponse
     {
         $testimonials = Testimonial::published()
@@ -61,6 +71,7 @@ class TestimonialController extends Controller
             'author_alias' => 'required|string|min:2|max:100',
             'content'      => 'required|string|min:10|max:2000',
             'published_at' => 'required|date',
+            'publish_at'   => 'sometimes|required|date',
             'featured'     => 'sometimes|boolean',
             'is_draft'     => 'sometimes|boolean',
         ], [
@@ -79,6 +90,7 @@ class TestimonialController extends Controller
             'author_alias' => trim($validated['author_alias']),
             'content'      => trim($validated['content']),
             'published_at' => $validated['published_at'],
+            'publish_at'   => $validated['publish_at'] ?? null,
             'featured'     => $validated['featured'] ?? false,
             'is_draft'     => $validated['is_draft'] ?? false,
         ]);
@@ -105,6 +117,7 @@ class TestimonialController extends Controller
             'author_alias' => 'sometimes|required|string|min:2|max:100',
             'content'      => 'sometimes|required|string|min:10|max:2000',
             'published_at' => 'sometimes|required|date',
+            'publish_at'   => 'sometimes|required|date',
             'featured'     => 'sometimes|boolean',
             'is_draft'     => 'sometimes|boolean',
         ], [
@@ -123,6 +136,9 @@ class TestimonialController extends Controller
         }
         if (array_key_exists('content', $validated)) {
             $validated['content'] = trim($validated['content']);
+        }
+        if (!array_key_exists('publish_at', $validated) && array_key_exists('published_at', $validated)) {
+            $validated['publish_at'] = null;
         }
 
         $testimonial->update($validated);
@@ -177,6 +193,7 @@ class TestimonialController extends Controller
             'author_alias' => $testimonial->author_alias,
             'content'      => $testimonial->content,
             'published_at' => $testimonial->published_at->format('Y-m-d'),
+            'publish_at'   => $testimonial->publish_at?->toISOString(),
             'featured'     => $testimonial->featured,
             'created_at'   => $testimonial->created_at?->toISOString(),
             'updated_at'   => $testimonial->updated_at?->toISOString(),
@@ -190,6 +207,7 @@ class TestimonialController extends Controller
             'author_alias' => $testimonial->author_alias,
             'content'      => $testimonial->content,
             'published_at' => $testimonial->published_at->format('Y-m-d'),
+            'publish_at'   => $testimonial->publish_at?->toISOString(),
             'status'       => $testimonial->computed_status,
             'featured'     => $testimonial->featured,
             'deleted_at'   => $testimonial->deleted_at?->toISOString(),
