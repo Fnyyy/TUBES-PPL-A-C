@@ -3,14 +3,14 @@ const API_BASE = "/api";
 export interface CategoryItem {
   id: number;
   name: string;
-  slug?: string;
+  slug?: string | null;
   description?: string | null;
   is_active: boolean;
-  reports_count?: number;
 }
 
 export interface CategoryPayload {
   name: string;
+  slug?: string;
   description?: string;
   is_active?: boolean;
 }
@@ -32,7 +32,7 @@ export async function getCategories(): Promise<CategoryItem[]> {
   });
   const result = await handleResponse<CategoryItem[] | { items?: CategoryItem[] }>(
     res,
-    "Gagal memuat daftar kategori"
+    "Gagal memuat kategori"
   );
   if (Array.isArray(result)) return result;
   return Array.isArray(result?.items) ? result.items : [];
