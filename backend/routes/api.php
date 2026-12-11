@@ -9,15 +9,14 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
-use App\Http\Controllers\Api\InstitutionController;
-use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
-use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
 use App\Http\Controllers\Api\FaqController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
-Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
+Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
@@ -44,6 +43,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
     Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
+        ->middleware('permission:reports.public.view,reports.school.view');
+
+    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
     // PBI-03: detail laporan + riwayat tanggapan untuk konselor
@@ -79,32 +82,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/admin/hasil-kuis/{hasilKuis}', [HasilKuisController::class, 'update']);
     Route::delete('/admin/hasil-kuis', [HasilKuisController::class, 'destroyBefore']);
 
-    // PBI-07: CRUD Akun Konselor dan Staf Mitra
-    // Hanya Super Admin yang mempunyai accounts.manage.
-    Route::middleware('permission:accounts.manage')->group(function () {
-        Route::get('/v1/counselors', [CounselorController::class, 'index']);
-        Route::post('/v1/counselors', [CounselorController::class, 'store']);
-        Route::get('/v1/counselors/{id}', [CounselorController::class, 'show']);
-        Route::put('/v1/counselors/{id}', [CounselorController::class, 'update']);
-        Route::delete('/v1/counselors/{id}', [CounselorController::class, 'destroy']);
-        Route::patch('/v1/counselors/{id}/availability', [CounselorController::class, 'updateAvailability']);
-    });
-
-    // PBI-08: Manajemen Role dan Hak Akses
-    // Hanya pengguna dengan permission roles.manage yang dapat mengakses.
-    Route::middleware('permission:roles.manage')->group(function () {
-        Route::get('/v1/roles', [RoleController::class, 'index']);
-
-        Route::put('/v1/roles/{id}/permissions', [
-            RoleController::class,
-            'updatePermissions'
-        ]);
-
-        // PBI-09: Riwayat Aktivitas
-        Route::middleware('permission:activity_logs.view')->group(function () {
-            Route::get('/v1/activity-logs', [ActivityLogController::class, 'index']);
-        });
-    });
+    // CRUD Pesan Rekomendasi Hasil Kuis (PBI 15 - Admin only)
+    Route::get('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'index']);
+    Route::post('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'store']);
+    Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
+    Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
+    Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
 });
 
 // Admin announcement management
@@ -113,6 +96,14 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+
+    // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
+    Route::apiResource('categories', CategoryController::class);
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
+    Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']); // [PBI-05]
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']); // [PBI-05]
+    Route::apiResource('emergency-contacts', EmergencyContactController::class);
 });
 
 // Admin FAQ Management
