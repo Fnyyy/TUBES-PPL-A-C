@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\HasilKuis;
+use App\Models\RekomendasiKuis;
 use App\Models\SoalKuis;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -93,6 +95,33 @@ class DatabaseSeeder extends Seeder
             SoalKuis::updateOrCreate(
                 ['pertanyaan' => $soal['pertanyaan']],
                 $soal + ['status' => 'aktif']
+            );
+        }
+
+        // Pesan rekomendasi hasil kuis default (PBI 15)
+        $rekomendasiList = [
+            [
+                'hasil'     => HasilKuis::KATEGORI_INDIKASI,
+                'judul'     => '⚠ Indikasi Kuat Perundungan',
+                'pesan'     => 'Pola kejadian menunjukkan tanda perundungan terstruktur. Kamu berhak merasa aman di lingkungan sekolah.',
+                'cta_label' => 'Buat Laporan Sekarang',
+                'cta_url'   => '/report',
+                'status'    => 'aktif',
+            ],
+            [
+                'hasil'     => HasilKuis::KATEGORI_KONFLIK,
+                'judul'     => '✓ Kemungkinan Konflik Interpersonal',
+                'pesan'     => 'Situasi ini kemungkinan adalah kesalahpahaman biasa. Jika kamu tetap merasa terganggu, konsultasikan ke guru BK.',
+                'cta_label' => null,
+                'cta_url'   => null,
+                'status'    => 'aktif',
+            ],
+        ];
+
+        foreach ($rekomendasiList as $rek) {
+            RekomendasiKuis::firstOrCreate(
+                ['hasil' => $rek['hasil']],
+                $rek
             );
         }
     }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\HasilKuisController;
+use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,7 @@ Route::get('/reports/track/{code}', [ReportController::class, 'track']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
+Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
 
 // Protected routes (staff only)
 Route::middleware('auth:sanctum')->group(function () {
@@ -35,4 +37,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/hasil-kuis/statistik', [HasilKuisController::class, 'statistik']);
     Route::patch('/admin/hasil-kuis/{hasilKuis}', [HasilKuisController::class, 'update']);
     Route::delete('/admin/hasil-kuis', [HasilKuisController::class, 'destroyBefore']);
+
+    // CRUD Pesan Rekomendasi Hasil Kuis (PBI 15 - Admin only)
+    Route::get('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'index']);
+    Route::post('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'store']);
+    Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
+    Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
+    Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
 });
