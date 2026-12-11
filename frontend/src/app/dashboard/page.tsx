@@ -522,13 +522,13 @@ export default function DashboardPage() {
           >
             <span>😊</span> Kelola Opsi Mood
           </Link>
-          {/* PBI-11: Manajemen Tag Artikel dan FAQ */}
+          {/* PBI-10: Kelola Artikel */}
           <Link
-            href="/dashboard/tag-artikel-faq"
+            href="/dashboard/artikel"
             className="btn btn-secondary"
             style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
-            Kelola Tag
+            Kelola Artikel
           </Link>
           {/* PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas */}
           <Link
@@ -1020,78 +1020,6 @@ export default function DashboardPage() {
             )}
           </div>
 
-          {/* PBI-01: Ringkasan statistik laporan */}
-          {summary && (
-            <div
-              data-testid="report-summary"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-                gap: "0.75rem",
-                marginBottom: "1.5rem",
-              }}
-            >
-              {[
-                { label: "Total Laporan", value: summary.total },
-                { label: "Pending", value: summary.by_status.Pending },
-                {
-                  label: "Investigating",
-                  value: summary.by_status.Investigating,
-                },
-                { label: "Ditanggapi", value: summary.by_status.Ditanggapi },
-                { label: "Kanal Publik", value: summary.by_source.public },
-                { label: "Kanal Sekolah", value: summary.by_source.school },
-                { label: "Urgensi Parah", value: summary.by_severity.Parah },
-                { label: "7 Hari Terakhir", value: summary.last_7_days },
-              ].map((card) => (
-                <div
-                  key={card.label}
-                  className="card"
-                  style={{ padding: "0.9rem 1rem" }}
-                >
-                  <div
-                    style={{
-                      fontSize: "0.75rem",
-                      color: "var(--text-muted, #6b7280)",
-                    }}
-                  >
-                    {card.label}
-                  </div>
-                  <div style={{ fontSize: "1.5rem", fontWeight: 700 }}>
-                    {card.value}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* PBI-01: peringatan darurat Pending > 24 jam (berdasarkan laporan yang sedang dimuat) */}
-          {!loading && reports.some(isEmergencyOverdue) && (
-            <div
-              role="alert"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.75rem",
-                marginBottom: "1rem",
-                padding: "0.85rem 1rem",
-                borderRadius: "8px",
-                border: "1px solid #dc2626",
-                background: "rgba(220, 38, 38, 0.08)",
-                color: "#b91c1c",
-                fontSize: "0.875rem",
-              }}
-            >
-              <AlertTriangleIcon size={18} />
-              <span>
-                <strong>
-                  {reports.filter(isEmergencyOverdue).length} laporan darurat
-                </strong>{" "}
-                masih Pending lebih dari 24 jam. Segera tanggapi.
-              </span>
-            </div>
-          )}
-
           {/* Filter and Debounced Search Bar */}
           <div
             style={{
@@ -1121,54 +1049,8 @@ export default function DashboardPage() {
               ))}
             </div>
 
-            {/* PBI-01: filter kanal pelaporan & urgensi, serta urutan daftar */}
+            {/* PBI-01: filter kanal pelaporan & urgensi */}
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-              <select
-                className="form-input"
-                aria-label="Urutan laporan"
-                value={sortOrder}
-                onChange={(e) => {
-                  const value = e.target.value as ReportSort;
-                  setSortOrder(value);
-                  loadReports(
-                    searchQuery,
-                    filterStatus,
-                    filterSource,
-                    filterSeverity,
-                    1,
-                    value,
-                  );
-                }}
-                style={{
-                  width: "auto",
-                  fontSize: "0.8rem",
-                  padding: "0.45rem 0.75rem",
-                }}
-              >
-                <option value="latest">Terbaru</option>
-                <option value="priority">Prioritas darurat</option>
-              </select>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleExportCsv}
-                disabled={exporting}
-                style={{ fontSize: "0.8rem", padding: "0.45rem 0.75rem" }}
-              >
-                {exporting ? "Mengekspor..." : "Ekspor CSV"}
-              </button>
-              {exportError && (
-                <span
-                  role="alert"
-                  style={{
-                    color: "#dc2626",
-                    fontSize: "0.8rem",
-                    alignSelf: "center",
-                  }}
-                >
-                  {exportError}
-                </span>
-              )}
               <select
                 className="form-input"
                 aria-label="Filter kanal pelaporan"
@@ -1212,93 +1094,6 @@ export default function DashboardPage() {
                 <option value="Sedang">Sedang</option>
                 <option value="Parah">Darurat</option>
               </select>
-              <input
-                type="date"
-                className="form-input"
-                aria-label="Dari tanggal lapor"
-                title="Dari tanggal lapor"
-                value={dateFrom}
-                onChange={(e) => {
-                  const nextFrom = e.target.value;
-                  setDateFrom(nextFrom);
-                  loadReports(
-                    searchQuery,
-                    filterStatus,
-                    filterSource,
-                    filterSeverity,
-                    1,
-                    sortOrder,
-                    nextFrom,
-                    dateTo,
-                  );
-                }}
-                style={{
-                  width: "auto",
-                  fontSize: "0.8rem",
-                  padding: "0.4rem 0.65rem",
-                }}
-              />
-              <input
-                type="date"
-                className="form-input"
-                aria-label="Sampai tanggal lapor"
-                title="Sampai tanggal lapor"
-                value={dateTo}
-                onChange={(e) => {
-                  const nextTo = e.target.value;
-                  setDateTo(nextTo);
-                  loadReports(
-                    searchQuery,
-                    filterStatus,
-                    filterSource,
-                    filterSeverity,
-                    1,
-                    sortOrder,
-                    dateFrom,
-                    nextTo,
-                  );
-                }}
-                style={{
-                  width: "auto",
-                  fontSize: "0.8rem",
-                  padding: "0.4rem 0.65rem",
-                }}
-              />
-              {(dateFrom || dateTo) && (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setDateFrom("");
-                    setDateTo("");
-                    loadReports(
-                      searchQuery,
-                      filterStatus,
-                      filterSource,
-                      filterSeverity,
-                      1,
-                      sortOrder,
-                      "",
-                      "",
-                    );
-                  }}
-                  style={{ fontSize: "0.8rem", padding: "0.45rem 0.7rem" }}
-                >
-                  Reset Tanggal
-                </button>
-              )}
-              {dateRangeError && (
-                <span
-                  role="alert"
-                  style={{
-                    color: "#dc2626",
-                    fontSize: "0.8rem",
-                    alignSelf: "center",
-                  }}
-                >
-                  {dateRangeError}
-                </span>
-              )}
             </div>
 
             <div style={{ minWidth: "260px" }}>
@@ -1476,15 +1271,7 @@ export default function DashboardPage() {
                       return (
                         <tr
                           key={r.id}
-                          style={{
-                            borderBottom: "1px solid var(--border)",
-                            ...(isEmergency(r)
-                              ? {
-                                  background: "rgba(220, 38, 38, 0.06)",
-                                  boxShadow: "inset 4px 0 0 #dc2626",
-                                }
-                              : {}),
-                          }}
+                          style={{ borderBottom: "1px solid var(--border)" }}
                         >
                           <td
                             style={{
@@ -1516,28 +1303,11 @@ export default function DashboardPage() {
                           </td>
                           <td style={{ padding: "1rem 1.25rem" }}>{catName}</td>
                           <td style={{ padding: "1rem 1.25rem" }}>
-                            {isEmergency(r) ? (
-                              <span
-                                className="badge"
-                                title="Laporan darurat yang belum selesai ditangani"
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "0.3rem",
-                                  color: "#b91c1c",
-                                  background: "rgba(220, 38, 38, 0.12)",
-                                  fontWeight: 700,
-                                }}
-                              >
-                                <AlertTriangleIcon size={13} /> Darurat
-                              </span>
-                            ) : (
-                              <span className="badge badge-neutral">
-                                {r.severity === "Parah"
-                                  ? "Darurat"
-                                  : r.severity || "Normal"}
-                              </span>
-                            )}
+                            <span className="badge badge-neutral">
+                              {r.severity === "Parah"
+                                ? "Darurat"
+                                : r.severity || "Normal"}
+                            </span>
                           </td>
                           <td style={{ padding: "1rem 1.25rem" }}>
                             {getStatusBadge(r.status)}

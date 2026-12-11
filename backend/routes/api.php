@@ -101,6 +101,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/admin/tags/{tag}', [TagController::class, 'destroy']);
 });
 
+// Admin article management
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::post('/articles', [ArticleController::class, 'store']);
+    Route::put('/articles/{id}', [ArticleController::class, 'update']);
+    Route::delete('/articles/{id}', [ArticleController::class, 'destroy']);
+});
+
 // Admin announcement management
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
     Route::get('/announcements', [AnnouncementController::class, 'index']);
