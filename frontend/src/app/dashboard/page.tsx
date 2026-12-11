@@ -3,8 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, DashboardReport, User, Article, MoodStatsResponse } from '@/lib/api';
-import type { DashboardReportFilters, ReportSort, ReportSource, ReportSummary } from '@/lib/api';
+import { api, DashboardReport, User, Article, MoodStatsResponse, Faq } from '@/lib/api';
+import type { DashboardReportFilters, ReportSource, ReportSummary } from '@/lib/api';
 import { extractApiError } from '@/lib/api';
 import { useDebounce } from '@/lib/debounce';
 import {
@@ -35,36 +35,38 @@ const isEmergencyOverdue = (r: DashboardReport) =>
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
+  const [activeTab, setActiveTab] = useState<"reports" | "announcements">(
+    "reports",
+  );
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [filterSource, setFilterSource] = useState<'all' | ReportSource>('all');
-  const [filterSeverity, setFilterSeverity] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortOrder, setSortOrder] = useState<ReportSort>('latest');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterSource, setFilterSource] = useState<"all" | ReportSource>("all");
+  const [filterSeverity, setFilterSeverity] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   // PBI-01: pagination daftar laporan (backend paginate 15 per halaman)
   const [reportPage, setReportPage] = useState(1);
-  const [reportMeta, setReportMeta] = useState({ currentPage: 1, lastPage: 1, total: 0 });
+  const [reportMeta, setReportMeta] = useState({
+    currentPage: 1,
+    lastPage: 1,
+    total: 0,
+  });
 
   // [PBI-16 READ] State Statistik Agregat Mood Siswa
   const [moodStats, setMoodStats] = useState<MoodStatsResponse | null>(null);
   const [moodLoading, setMoodLoading] = useState(false);
   const [moodDaysRange, setMoodDaysRange] = useState<number>(7);
   // [PBI-16 UPDATE] state rentang tanggal kustom
-  const [moodStart, setMoodStart] = useState('');
-  const [moodEnd, setMoodEnd] = useState('');
+  const [moodStart, setMoodStart] = useState("");
+  const [moodEnd, setMoodEnd] = useState("");
   const [moodRangeError, setMoodRangeError] = useState<string | null>(null);
 
   // Selected report for modal / response
-  const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(null);
-  const [replyMessage, setReplyMessage] = useState('');
+  const [selectedReport, setSelectedReport] = useState<DashboardReport | null>(
+    null,
+  );
+  const [replyMessage, setReplyMessage] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [replyLoading, setReplyLoading] = useState(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -75,11 +77,18 @@ export default function DashboardPage() {
   const [articlesLoading, setArticlesLoading] = useState(true);
   const [articlesError, setArticlesError] = useState(false);
 
+  // Overview FAQ
+  const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [totalFaqs, setTotalFaqs] = useState(0);
+  const [activeFaqs, setActiveFaqs] = useState(0);
+  const [faqsLoading, setFaqsLoading] = useState(true);
+  const [faqsError, setFaqsError] = useState(false);
+
   useEffect(() => {
-    const token = localStorage.getItem('youtheal_token');
-    const storedUser = localStorage.getItem('youtheal_user');
+    const token = localStorage.getItem("youtheal_token");
+    const storedUser = localStorage.getItem("youtheal_user");
     if (!token) {
-      router.push('/login');
+      router.push("/login");
       return;
     }
     if (storedUser) {
@@ -95,11 +104,42 @@ export default function DashboardPage() {
     loadMoodStats(7);
   }, []);
 
+  useEffect(() => {
+    const fetchFaqOverview = async () => {
+      setFaqsLoading(true);
+      setFaqsError(false);
+
+      try {
+        const [latest, active] = await Promise.all([
+          // 4 FAQ teratas sesuai urutan, sekaligus ambil total semua FAQ
+          api.getAdminFaqs({ per_page: 4 }),
+          // Hanya butuh angka total FAQ aktif
+          api.getAdminFaqs({ is_active: 1, per_page: 1 }),
+        ]);
+
+        setFaqs(latest.data.data);
+        setTotalFaqs(latest.data.total);
+        setActiveFaqs(active.data.total);
+      } catch (err) {
+        console.error("Gagal memuat overview FAQ:", err);
+        setFaqsError(true);
+      } finally {
+        setFaqsLoading(false);
+      }
+    };
+
+    fetchFaqOverview();
+  }, []);
+
   // [PBI-16 READ + UPDATE] Statistik mood; days: 7/30/0(semua) atau -1 (rentang tanggal kustom)
   const fmtDate = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-  const loadMoodStats = async (days: number = moodDaysRange, customStart = moodStart, customEnd = moodEnd) => {
+  const loadMoodStats = async (
+    days: number = moodDaysRange,
+    customStart = moodStart,
+    customEnd = moodEnd,
+  ) => {
     setMoodLoading(true);
     setMoodRangeError(null);
     try {
@@ -107,12 +147,12 @@ export default function DashboardPage() {
       if (days === -1) {
         // [PBI-16 UPDATE] rentang waktu kustom
         if (!customStart || !customEnd) {
-          setMoodRangeError('Isi tanggal mulai dan tanggal akhir.');
+          setMoodRangeError("Isi tanggal mulai dan tanggal akhir.");
           setMoodLoading(false);
           return;
         }
         if (customEnd < customStart) {
-          setMoodRangeError('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+          setMoodRangeError("Tanggal akhir tidak boleh sebelum tanggal mulai.");
           setMoodLoading(false);
           return;
         }
@@ -160,13 +200,11 @@ export default function DashboardPage() {
     setLoading(true);
     try {
       const params: DashboardReportFilters = {};
-      if (status !== 'all') params.status = status;
+      if (status !== "all") params.status = status;
       if (query.trim()) params.search = query.trim();
-      // PBI-01: filter kanal pelaporan, urgensi, dan rentang tanggal lapor
-      if (sourceFilter !== 'all') params.source = sourceFilter;
-      if (severityFilter !== 'all') params.severity = severityFilter;
-      if (fromDate) params.date_from = fromDate;
-      if (toDate) params.date_to = toDate;
+      // PBI-01: filter kanal pelaporan & urgensi
+      if (sourceFilter !== "all") params.source = sourceFilter;
+      if (severityFilter !== "all") params.severity = severityFilter;
       if (page > 1) params.page = page;
       if (sort !== 'latest') params.sort = sort;
       const res = await api.getDashboardReports(params);
@@ -249,7 +287,12 @@ export default function DashboardPage() {
   };
 
   const goToReportPage = (page: number) => {
-    if (page < 1 || page > reportMeta.lastPage || page === reportMeta.currentPage) return;
+    if (
+      page < 1 ||
+      page > reportMeta.lastPage ||
+      page === reportMeta.currentPage
+    )
+      return;
     loadReports(searchQuery, filterStatus, filterSource, filterSeverity, page);
   };
 
@@ -259,9 +302,9 @@ export default function DashboardPage() {
     } catch {
       // ignore
     }
-    localStorage.removeItem('youtheal_token');
-    localStorage.removeItem('youtheal_user');
-    router.push('/login');
+    localStorage.removeItem("youtheal_token");
+    localStorage.removeItem("youtheal_user");
+    router.push("/login");
   };
 
   // PBI-03: buka modal lalu muat detail lengkap (riwayat tanggapan & memo internal)
@@ -274,7 +317,9 @@ export default function DashboardPage() {
     setDetailLoading(true);
     try {
       const res = await api.getReportDetail(id);
-      setSelectedReport((current) => (current && current.id === id ? res.data : current));
+      setSelectedReport((current) =>
+        current && current.id === id ? res.data : current,
+      );
     } catch {
       // tetap tampilkan data ringkas dari tabel
     } finally {
@@ -284,7 +329,7 @@ export default function DashboardPage() {
 
   // PBI-02: penampil bukti aman (blob dari endpoint terautentikasi)
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
-  const [evidenceType, setEvidenceType] = useState<string>('');
+  const [evidenceType, setEvidenceType] = useState<string>("");
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
 
@@ -293,7 +338,7 @@ export default function DashboardPage() {
       if (current) URL.revokeObjectURL(current);
       return null;
     });
-    setEvidenceType('');
+    setEvidenceType("");
     setEvidenceError(null);
   };
 
@@ -306,7 +351,9 @@ export default function DashboardPage() {
       setEvidenceType(blob.type);
       setEvidenceUrl(URL.createObjectURL(blob));
     } catch {
-      setEvidenceError('Bukti tidak dapat dimuat atau Anda tidak memiliki akses.');
+      setEvidenceError(
+        "Bukti tidak dapat dimuat atau Anda tidak memiliki akses.",
+      );
     } finally {
       setEvidenceLoading(false);
     }
@@ -332,8 +379,17 @@ export default function DashboardPage() {
     try {
       await api.updateReportStatus(selectedReport.id, newStatus);
       setActionSuccess(`Status berhasil diperbarui menjadi ${newStatus}`);
-      setSelectedReport({ ...selectedReport, status: newStatus as DashboardReport['status'] });
-      loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
+      setSelectedReport({
+        ...selectedReport,
+        status: newStatus as DashboardReport["status"],
+      });
+      loadReports(
+        searchQuery,
+        filterStatus,
+        filterSource,
+        filterSeverity,
+        reportPage,
+      );
       loadSummary();
       refreshReportDetail(selectedReport.id);
     } catch (err) {
@@ -349,14 +405,24 @@ export default function DashboardPage() {
     setReplyLoading(true);
     setActionError(null);
     try {
-      await api.respondToReport(selectedReport.id, replyMessage.trim(), replyInternal);
+      await api.respondToReport(
+        selectedReport.id,
+        replyMessage.trim(),
+        replyInternal,
+      );
       setActionSuccess(
         replyInternal
-          ? 'Memo rujukan internal tersimpan (tidak terlihat oleh pelapor).'
-          : 'Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.',
+          ? "Memo rujukan internal tersimpan (tidak terlihat oleh pelapor)."
+          : "Tanggapan berhasil dikirim dan dapat dilihat oleh pelapor.",
       );
-      setReplyMessage('');
-      loadReports(searchQuery, filterStatus, filterSource, filterSeverity, reportPage);
+      setReplyMessage("");
+      loadReports(
+        searchQuery,
+        filterStatus,
+        filterSource,
+        filterSeverity,
+        reportPage,
+      );
       loadSummary();
       refreshReportDetail(selectedReport.id);
     } catch (err) {
@@ -366,13 +432,13 @@ export default function DashboardPage() {
     }
   };
 
-  const getStatusBadge = (status: DashboardReport['status']) => {
+  const getStatusBadge = (status: DashboardReport["status"]) => {
     switch (status) {
-      case 'Pending':
+      case "Pending":
         return <span className="badge badge-pending">Pending</span>;
-      case 'Investigating':
+      case "Investigating":
         return <span className="badge badge-investigating">Investigating</span>;
-      case 'Ditanggapi':
+      case "Ditanggapi":
         return <span className="badge badge-ditanggapi">Ditanggapi</span>;
       default:
         return <span className="badge badge-neutral">{status}</span>;
@@ -1509,6 +1575,7 @@ export default function DashboardPage() {
                 </table>
               </div>
             )}
+          </div>
 
             {/* PBI-01: kontrol pagination */}
             {!loading && reportMeta.total > 0 && (

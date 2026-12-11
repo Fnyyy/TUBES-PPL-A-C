@@ -22,8 +22,11 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
-import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
-import type { RekomendasiKuis, SoalKuis } from '@/lib/api';
+import AnnouncementBanner from '@/components/AnnouncementBanner';
+import ArticleSection from '@/components/ArticleSection';
+import { api } from '@/lib/api';
+import type { SoalKuis, MoodOption } from '@/lib/api';
+import FaqSection from '@/components/reactbits/FaqSection';
 
 type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
   id_soal?: number;
@@ -1366,6 +1369,9 @@ export default function HomePage() {
 
       {/* Berita / Artikel */}
       <ArticleSection />
+
+      {/* FAQ */}
+      <FaqSection />
 
       {/* Emergency Crisis Hotlines */}
       <section
