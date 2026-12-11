@@ -84,9 +84,8 @@ export default function FaqPage() {
         : (response.data?.data ?? []);
 
       setFaqs(list);
-    } catch (err) {
-      console.error("Gagal mengambil FAQ:", err);
-      setError("Gagal memuat FAQ. Silakan coba lagi.");
+    } catch (err: any) {
+      setError(getErrorMessage(err, "Gagal memuat FAQ. Silakan coba lagi."));
     } finally {
       setLoading(false);
     }
@@ -195,7 +194,6 @@ export default function FaqPage() {
 
       await fetchFaqs();
     } catch (err: any) {
-      console.error("Gagal menyimpan FAQ:", err);
       setError(getErrorMessage(err, "Gagal menyimpan FAQ. Silakan coba lagi."));
     } finally {
       setSaving(false);
@@ -223,7 +221,6 @@ export default function FaqPage() {
           : "FAQ berhasil diaktifkan.",
       );
     } catch (err: any) {
-      console.error("Gagal mengubah status FAQ:", err);
       setError(getErrorMessage(err, "Gagal mengubah status FAQ."));
     } finally {
       setTogglingId(null);
@@ -246,7 +243,6 @@ export default function FaqPage() {
       setSuccess("FAQ berhasil dihapus!");
       await fetchFaqs();
     } catch (err: any) {
-      console.error("Gagal menghapus FAQ:", err);
       setError(getErrorMessage(err, "Gagal menghapus FAQ. Silakan coba lagi."));
     }
   };

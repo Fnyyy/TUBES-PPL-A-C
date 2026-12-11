@@ -206,8 +206,8 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
 });
 
-// Admin FAQ Management
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+// Admin & Staff FAQ Management (PBI-12)
+Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
     Route::get('/faqs', [FaqController::class, 'index']);
     Route::post('/faqs', [FaqController::class, 'store']);
     Route::get('/faqs/{faq}', [FaqController::class, 'show']);

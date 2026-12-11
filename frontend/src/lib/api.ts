@@ -73,6 +73,16 @@ async function request<T>(endpoint: string, options: FetchOptions = {}): Promise
   }
 
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      token &&
+      typeof window !== 'undefined' &&
+      !window.location.pathname.startsWith('/login')
+    ) {
+      localStorage.removeItem('youtheal_token');
+      localStorage.removeItem('youtheal_user');
+      window.location.href = '/login';
+    }
     const errorBody = isApiErrorBody(body) ? body : null;
     throw new ApiError(res.status, errorBody);
   }
