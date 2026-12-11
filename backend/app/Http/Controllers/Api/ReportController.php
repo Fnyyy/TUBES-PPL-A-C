@@ -206,6 +206,83 @@ class ReportController extends Controller
     }
 
     /**
+     * Ekspor laporan ke CSV untuk Guru BK/konselor (PBI-01).
+     * Memakai cakupan role dan filter yang sama dengan daftar laporan. Sengaja tidak
+     * memuat kronologi, nama pelaku, path bukti, maupun memo internal demi privasi pelapor.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'sort' => 'nullable|in:priority,latest',
+        ]);
+
+        $query = $this->filteredReports($request, $filters)
+            ->with(['category:id,name', 'institution:id,name'])
+            ->withCount('responses');
+
+        $total = (clone $query)->toBase()->getCountForPagination();
+
+        ActivityLogger::log(
+            'reports_exported',
+            "Mengekspor {$total} laporan ke CSV.",
+            null,
+            null,
+            ['filters' => array_filter($filters, fn ($v) => $v !== null && $v !== ''), 'total' => $total]
+        );
+
+        $filename = 'laporan-youthheal-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            // BOM UTF-8 agar Excel membaca karakter non-ASCII dengan benar.
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Kode Tiket', 'Kanal', 'Institusi', 'Kategori', 'Urgensi', 'Status',
+                'Tanggal Kejadian', 'Lokasi', 'Tanggal Lapor', 'Jumlah Tanggapan',
+            ]);
+
+            $query->chunk(200, function ($reports) use ($out) {
+                foreach ($reports as $r) {
+                    fputcsv($out, array_map([$this, 'csvSafe'], [
+                        $r->tracking_code,
+                        $r->source === 'school' ? 'Sekolah Mitra' : 'Publik',
+                        $r->institution?->name ?? '-',
+                        $r->category?->name ?? '-',
+                        $r->severity ?? '-',
+                        $r->status,
+                        $r->incident_date?->format('Y-m-d') ?? '',
+                        $r->incident_location ?? '',
+                        $r->created_at->format('Y-m-d H:i:s'),
+                        $r->responses_count,
+                    ]));
+                }
+            });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Cegah injeksi formula spreadsheet pada sel yang diawali = + - @ (isi lokasi dari pelapor).
+     */
+    private function csvSafe(mixed $value): mixed
+    {
+        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
+    /**
      * Urutan prioritas darurat (PBI-01): Parah > Sedang > Ringan > tanpa urgensi,
      * lalu laporan Pending lebih dulu. CASE standar SQL agar jalan di SQLite & PostgreSQL.
      */
