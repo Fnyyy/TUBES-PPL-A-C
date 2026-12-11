@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, extractApiError, type Testimonial, type TestimonialPayload } from '@/lib/api';
 import { formValuesForTestimonial, localDateTimeNow, type TestimonialFormValues } from '@/lib/testimonials';
-import { AlertTriangleIcon, CheckIcon, PlusIcon, SearchIcon } from '@/components/Icons';
+import { AlertTriangleIcon, CheckIcon, PlusIcon, SearchIcon, TrashIcon } from '@/components/Icons';
 import TestimonialDeleteDialog from '@/components/testimonials/TestimonialDeleteDialog';
 import TestimonialFormModal from '@/components/testimonials/TestimonialFormModal';
 import TestimonialList from '@/components/testimonials/TestimonialList';
+import TestimonialPermanentDeleteDialog from '@/components/testimonials/TestimonialPermanentDeleteDialog';
 
 type Feedback = { type: 'success' | 'error'; message: string };
 
@@ -32,6 +33,10 @@ export default function TestimonialManager() {
   const [deleteTarget, setDeleteTarget] = useState<Testimonial | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [restoringId, setRestoringId] = useState<number | null>(null);
+  const [permanentDeleteTarget, setPermanentDeleteTarget] = useState<Testimonial | null>(null);
+  const [emptyTrashConfirm, setEmptyTrashConfirm] = useState(false);
+  const [permanentlyDeletingId, setPermanentlyDeletingId] = useState<number | null>(null);
+  const [emptyingTrash, setEmptyingTrash] = useState(false);
   const requestSequence = useRef(0);
 
   const loadTestimonials = useCallback(async (query: string, trash: boolean) => {
@@ -137,6 +142,37 @@ export default function TestimonialManager() {
     }
   };
 
+  const permanentlyDelete = async () => {
+    if (!permanentDeleteTarget) return;
+    setPermanentlyDeletingId(permanentDeleteTarget.id);
+    try {
+      const response = await api.permanentlyDeleteTestimonial(permanentDeleteTarget.id);
+      setFeedback({ type: 'success', message: response.message || 'Testimoni dihapus permanen.' });
+      setPermanentDeleteTarget(null);
+      await loadTestimonials(searchQuery, true);
+    } catch (error: unknown) {
+      setFeedback({ type: 'error', message: extractApiError(error) });
+      setPermanentDeleteTarget(null);
+    } finally {
+      setPermanentlyDeletingId(null);
+    }
+  };
+
+  const emptyTrash = async () => {
+    setEmptyingTrash(true);
+    try {
+      const response = await api.emptyTestimonialTrash();
+      setFeedback({ type: 'success', message: response.message || 'Sampah testimoni berhasil dikosongkan.' });
+      setEmptyTrashConfirm(false);
+      await loadTestimonials(searchQuery, true);
+    } catch (error: unknown) {
+      setFeedback({ type: 'error', message: extractApiError(error) });
+      setEmptyTrashConfirm(false);
+    } finally {
+      setEmptyingTrash(false);
+    }
+  };
+
   return (
     <section aria-labelledby="testimonial-manager-title">
       <h2 id="testimonial-manager-title" style={visuallyHidden}>Kelola Testimoni</h2>
@@ -161,6 +197,7 @@ export default function TestimonialManager() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {trashView && <button type="button" onClick={() => setEmptyTrashConfirm(true)} className="btn btn-secondary" disabled={loading || emptyingTrash || permanentlyDeletingId !== null} style={{ color: 'var(--danger)', borderColor: '#fecdd3' }}><TrashIcon size={15} aria-hidden="true" /> Kosongkan Sampah</button>}
           <button type="button" onClick={() => setTrashView((value) => !value)} className="btn btn-secondary" aria-pressed={trashView}>
             {trashView ? 'Kembali ke Testimoni' : 'Sampah'}
           </button>
@@ -174,11 +211,13 @@ export default function TestimonialManager() {
         error={listError}
         trashView={trashView}
         restoringId={restoringId}
+        permanentlyDeletingId={permanentlyDeletingId}
         onRetry={() => void loadTestimonials(searchQuery, trashView)}
         onCreate={openCreate}
         onEdit={openEdit}
         onDelete={setDeleteTarget}
         onRestore={restore}
+        onPermanentDelete={setPermanentDeleteTarget}
       />
 
       {restoringId !== null && <span role="status" aria-live="polite" style={visuallyHidden}>Memulihkan testimoni…</span>}
@@ -194,6 +233,13 @@ export default function TestimonialManager() {
         onClose={() => { if (!saving) setFormOpen(false); }}
       />
       <TestimonialDeleteDialog testimonial={deleteTarget} deleting={deleting} onCancel={() => setDeleteTarget(null)} onConfirm={() => void moveToTrash()} />
+      <TestimonialPermanentDeleteDialog
+        testimonial={permanentDeleteTarget}
+        deleteAll={emptyTrashConfirm}
+        deleting={emptyingTrash || permanentlyDeletingId !== null}
+        onCancel={() => { if (!emptyingTrash && permanentlyDeletingId === null) { setPermanentDeleteTarget(null); setEmptyTrashConfirm(false); } }}
+        onConfirm={() => void (emptyTrashConfirm ? emptyTrash() : permanentlyDelete())}
+      />
     </section>
   );
 }

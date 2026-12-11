@@ -278,6 +278,14 @@ export const api = {
     request<TestimonialMutationResponse>(`/staff/testimonials/${id}/restore`, {
       method: 'POST',
     }),
+  permanentlyDeleteTestimonial: (id: number) =>
+    request<{ message: string }>(`/staff/testimonials/${id}/permanent`, {
+      method: 'DELETE',
+    }),
+  emptyTestimonialTrash: () =>
+    request<{ message: string; deleted_count: number }>('/staff/testimonials/trash', {
+      method: 'DELETE',
+    }),
 
   // ==========================================
   // PBI-07: MANAJEMEN AKUN KONSELOR

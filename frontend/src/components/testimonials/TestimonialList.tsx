@@ -10,11 +10,13 @@ type Props = {
   error: string | null;
   trashView: boolean;
   restoringId: number | null;
+  permanentlyDeletingId: number | null;
   onRetry: () => void;
   onCreate: () => void;
   onEdit: (item: Testimonial) => void;
   onDelete: (item: Testimonial) => void;
   onRestore: (item: Testimonial) => void;
+  onPermanentDelete: (item: Testimonial) => void;
 };
 
 function StatusBadge({ status }: { status?: TestimonialStatus }) {
@@ -24,7 +26,7 @@ function StatusBadge({ status }: { status?: TestimonialStatus }) {
 }
 
 export default function TestimonialList(props: Props) {
-  const { testimonials, loading, error, trashView, restoringId, onRetry, onCreate, onEdit, onDelete, onRestore } = props;
+  const { testimonials, loading, error, trashView, restoringId, permanentlyDeletingId, onRetry, onCreate, onEdit, onDelete, onRestore, onPermanentDelete } = props;
 
   if (loading) {
     return <div className="card" role="status" aria-live="polite" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>Memuat daftar testimoni…</div>;
@@ -86,7 +88,10 @@ export default function TestimonialList(props: Props) {
                 <td style={{ padding: '1rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                   <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                     {trashView ? (
-                      <button type="button" onClick={() => onRestore(item)} className="btn btn-secondary" aria-label={`Pulihkan ${item.author_alias}`} disabled={restoringId === item.id} style={actionButtonStyle}>{restoringId === item.id ? 'Memulihkan…' : 'Pulihkan'}</button>
+                      <>
+                        <button type="button" onClick={() => onRestore(item)} className="btn btn-secondary" aria-label={`Pulihkan ${item.author_alias}`} disabled={restoringId === item.id || permanentlyDeletingId !== null} style={actionButtonStyle}>{restoringId === item.id ? 'Memulihkan…' : 'Pulihkan'}</button>
+                        <button type="button" onClick={() => onPermanentDelete(item)} className="btn btn-secondary" aria-label={`Hapus permanen ${item.author_alias}`} disabled={permanentlyDeletingId === item.id || restoringId !== null} style={{ ...actionButtonStyle, color: 'var(--danger)', borderColor: '#fecdd3' }}><TrashIcon size={13} aria-hidden="true" /> {permanentlyDeletingId === item.id ? 'Menghapus…' : 'Hapus Permanen'}</button>
+                      </>
                     ) : <>
                       <button type="button" onClick={() => onEdit(item)} className="btn btn-secondary" aria-label={`Edit ${item.author_alias}`} style={actionButtonStyle}><EditIcon size={13} aria-hidden="true" /> Edit</button>
                       <button type="button" onClick={() => onDelete(item)} className="btn btn-secondary" aria-label={`Pindahkan ${item.author_alias} ke sampah`} style={{ ...actionButtonStyle, color: 'var(--danger)', borderColor: '#fecdd3' }}><TrashIcon size={13} aria-hidden="true" /> Hapus</button>

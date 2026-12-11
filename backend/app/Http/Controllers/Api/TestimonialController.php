@@ -137,4 +137,33 @@ class TestimonialController extends Controller
             'data' => StaffTestimonialResource::make($testimonial)->resolve($request),
         ]);
     }
+
+    public function forceDestroy(int $id): JsonResponse
+    {
+        $testimonial = Testimonial::onlyTrashed()->find($id);
+
+        if (!$testimonial) {
+            return response()->json([
+                'message' => 'Testimoni di sampah tidak ditemukan.',
+            ], 404);
+        }
+
+        $testimonial->forceDelete();
+
+        return response()->json([
+            'message' => 'Testimoni dihapus permanen.',
+        ]);
+    }
+
+    public function emptyTrash(): JsonResponse
+    {
+        $deletedCount = Testimonial::onlyTrashed()->forceDelete();
+
+        return response()->json([
+            'message' => $deletedCount > 0
+                ? "{$deletedCount} testimoni dihapus permanen dari sampah."
+                : 'Sampah testimoni sudah kosong.',
+            'deleted_count' => $deletedCount,
+        ]);
+    }
 }
