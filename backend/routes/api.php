@@ -11,7 +11,7 @@ use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
-use App\Http\Controllers\Api\SeverityLevelController;
+use App\Http\Controllers\Api\FaqController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -26,7 +26,7 @@ Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
-Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
+Route::get('/faqs', [FaqController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
@@ -104,4 +104,13 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']); // [PBI-05]
     Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']); // [PBI-05]
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
+});
+
+// Admin FAQ Management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs', [FaqController::class, 'store']);
+    Route::get('/faqs/{faq}', [FaqController::class, 'show']);
+    Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+    Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
 });
