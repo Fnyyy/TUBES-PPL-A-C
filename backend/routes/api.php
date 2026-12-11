@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\Api\ActivityLogController;
@@ -7,7 +8,9 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CounselorController;
 use App\Http\Controllers\Api\EmergencyContactController;
+use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\HasilKuisController;
+use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController;
 use App\Http\Controllers\Api\PeerSupporterController;
 use App\Http\Controllers\Api\ReportController;
@@ -15,8 +18,6 @@ use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
 use App\Http\Controllers\Api\SeverityLevelController;
 use App\Http\Controllers\Api\TagController;
-use App\Http\Controllers\Api\InstitutionController;
-use App\Http\Controllers\Api\MoodController;
 use Illuminate\Support\Facades\Route;
 
 // ==========================================
@@ -27,7 +28,7 @@ Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
-Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
+Route::get('/institutions', [InstitutionController::class, 'publicIndex']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 
@@ -47,20 +48,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/reports', [ReportController::class, 'index'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
+    // PBI-01: Ringkasan statistik laporan
     Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    // PBI-01: Ekspor CSV laporan
     Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-03: detail laporan + riwayat tanggapan untuk konselor
+    // PBI-03: Detail laporan
     Route::get('/reports/{report}', [ReportController::class, 'show'])
         ->whereNumber('report')
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-02: lihat bukti laporan secara aman
+    // PBI-02: Bukti laporan
     Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
@@ -120,8 +121,38 @@ Route::middleware('auth:sanctum')->group(function () {
 
 });
 
-// Admin FAQ Management
+// ==========================================
+// ADMIN ROUTES
+// ==========================================
+
+// PBI-04, PBI-05, PBI-06: Announcement & Master Data
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+
+    // PBI-04: Kategori
+    Route::apiResource('categories', CategoryController::class);
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']);
+
+    // PBI-05: Tingkat Keparahan
+    Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']);
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']);
+
+    // PBI-06: Kontak Darurat
+    Route::apiResource('emergency-contacts', EmergencyContactController::class);
+    Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
+
+    // PBI-11: Tag Artikel dan FAQ
+    Route::get('/tags', [TagController::class, 'index']);
+    Route::post('/tags', [TagController::class, 'store']);
+    Route::put('/tags/{tag}', [TagController::class, 'update']);
+    Route::delete('/tags/{tag}', [TagController::class, 'destroy']);
+
+    // FAQ Management
     Route::get('/faqs', [FaqController::class, 'index']);
     Route::post('/faqs', [FaqController::class, 'store']);
     Route::get('/faqs/{faq}', [FaqController::class, 'show']);
