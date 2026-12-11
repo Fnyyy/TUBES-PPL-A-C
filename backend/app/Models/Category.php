@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Category extends Model
 {
@@ -11,6 +12,7 @@ class Category extends Model
 
     protected $fillable = [
         'name',
+        'slug',
         'description',
         'is_active',
     ];
@@ -19,8 +21,17 @@ class Category extends Model
         'is_active' => 'boolean',
     ];
 
-    public function reports()
+    protected static function boot(): void
     {
-        return $this->hasMany(Report::class);
+        parent::boot();
+
+        static::creating(function (Category $category) {
+            if (empty($category->slug) && !empty($category->name)) {
+                $category->slug = Str::slug($category->name);
+            }
+            if (is_null($category->is_active)) {
+                $category->is_active = true;
+            }
+        });
     }
 }
