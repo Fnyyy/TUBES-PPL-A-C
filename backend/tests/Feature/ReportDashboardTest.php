@@ -224,4 +224,39 @@ class ReportDashboardTest extends TestCase
 
         $this->getJson('/api/dashboard/reports?sort=oldest')->assertUnprocessable();
     }
+
+    public function test_filter_by_date_range_is_inclusive_and_respects_role_scope(): void
+    {
+        $school = $this->makeInstitution();
+        Sanctum::actingAs($this->makeUserWithRole('public_counselor'));
+
+        $before = $this->makeReport(['source' => 'public']);
+        $startDay = $this->makeReport(['source' => 'public']);
+        $endDayLate = $this->makeReport(['source' => 'public']);
+        $after = $this->makeReport(['source' => 'public']);
+        $schoolInRange = $this->makeReport(['source' => 'school', 'institution_id' => $school->id]);
+
+        $before->forceFill(['created_at' => '2026-11-30 23:59:59'])->save();
+        $startDay->forceFill(['created_at' => '2026-12-01 00:00:00'])->save();
+        $endDayLate->forceFill(['created_at' => '2026-12-05 23:45:00'])->save();
+        $after->forceFill(['created_at' => '2026-12-06 00:00:01'])->save();
+        $schoolInRange->forceFill(['created_at' => '2026-12-03 12:00:00'])->save();
+
+        $ids = collect(
+            $this->getJson('/api/dashboard/reports?date_from=2026-12-01&date_to=2026-12-05')
+                ->assertOk()
+                ->json('data')
+        )->pluck('id')->all();
+
+        $this->assertSame([$endDayLate->id, $startDay->id], $ids);
+    }
+
+    public function test_invalid_date_range_is_rejected(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+
+        $this->getJson('/api/dashboard/reports?date_from=12-01-2026')->assertUnprocessable();
+        $this->getJson('/api/dashboard/reports?date_to=bukan-tanggal')->assertUnprocessable();
+        $this->getJson('/api/dashboard/reports?date_from=2026-12-10&date_to=2026-12-05')->assertUnprocessable();
+    }
 }

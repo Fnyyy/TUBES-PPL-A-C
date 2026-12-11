@@ -141,6 +141,27 @@ class ReportExportTest extends TestCase
 
         $this->getJson('/api/dashboard/reports/export?status=Selesai')->assertStatus(422);
         $this->getJson('/api/dashboard/reports/export?sort=acak')->assertStatus(422);
+        $this->getJson('/api/dashboard/reports/export?date_from=2026-12-10&date_to=2026-12-01')->assertStatus(422);
+    }
+
+    public function test_date_range_filter_is_applied_and_logged_on_export(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        $outside = $this->makeReport();
+        $inside = $this->makeReport();
+        $outside->forceFill(['created_at' => '2026-11-15 10:00:00'])->save();
+        $inside->forceFill(['created_at' => '2026-12-03 18:30:00'])->save();
+
+        [, $body] = $this->csv('?date_from=2026-12-01&date_to=2026-12-05');
+
+        $this->assertStringContainsString($inside->tracking_code, $body);
+        $this->assertStringNotContainsString($outside->tracking_code, $body);
+
+        $log = ActivityLog::where('action', 'reports_exported')->latest('id')->first();
+        $this->assertSame(
+            ['date_from' => '2026-12-01', 'date_to' => '2026-12-05'],
+            $log->new_values['filters']
+        );
     }
 
     public function test_priority_sort_is_applied(): void
