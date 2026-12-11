@@ -89,3 +89,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
     Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
 });
+// Admin master data management [PBI-04, PBI-05, PBI-06]
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    // PBI-04 (KAN-21): Kategori
+    Route::apiResource('categories', CategoryController::class);
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']);
+
+    // PBI-05 (KAN-22): Tingkat Keparahan
+    Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']);
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']);
+
+    // PBI-06 (KAN-23): Kontak Darurat
+    Route::apiResource('emergency-contacts', EmergencyContactController::class);
+    Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
+});
