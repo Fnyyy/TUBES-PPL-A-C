@@ -8,10 +8,14 @@ use App\Http\Controllers\Api\CounselorController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
+use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
 use App\Http\Controllers\Api\SeverityLevelController;
+use App\Http\Controllers\Api\TagController;
+use App\Http\Controllers\Api\InstitutionController;
+use App\Http\Controllers\Api\MoodController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -27,6 +31,7 @@ Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
+Route::get('/tags', [TagController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
@@ -88,9 +93,29 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
     Route::patch('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'update']);
     Route::delete('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'destroy']);
+
+    // CRUD Kelola Tag Kategori Artikel & FAQ
+    Route::get('/admin/tags', [TagController::class, 'index']);
+    Route::post('/admin/tags', [TagController::class, 'store']);
+    Route::get('/admin/tags/{tag}', [TagController::class, 'show']);
+    Route::patch('/admin/tags/{tag}', [TagController::class, 'update']);
+    Route::delete('/admin/tags/{tag}', [TagController::class, 'destroy']);
 });
-// Admin master data management [PBI-04, PBI-05, PBI-06]
+
+// Admin article management
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::post('/articles', [ArticleController::class, 'store']);
+    Route::put('/articles/{id}', [ArticleController::class, 'update']);
+    Route::delete('/articles/{id}', [ArticleController::class, 'destroy']);
+});
+
+// Admin announcement & master data management [PBI-04, PBI-05, PBI-06]
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
+    Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+
     // PBI-04 (KAN-21): Kategori
     Route::apiResource('categories', CategoryController::class);
     Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']);
@@ -103,4 +128,13 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // PBI-06 (KAN-23): Kontak Darurat
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
     Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
+});
+
+// Admin FAQ Management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs', [FaqController::class, 'store']);
+    Route::get('/faqs/{faq}', [FaqController::class, 'show']);
+    Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+    Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
 });
