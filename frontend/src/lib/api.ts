@@ -127,9 +127,9 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getPublicRekomendasi: (hasil?: string) =>
-    request<{ data: RekomendasiKuis | null }>('/rekomendasi-kuis', {
+    request<{ data: RekomendasiKuis | null }>("/rekomendasi-kuis", {
       ...(hasil ? { params: { hasil } } : {}),
-      cache: 'no-store',
+      cache: "no-store",
     }),
 
   // Pengumuman publik & mitra (PBI 19)
@@ -185,19 +185,29 @@ export const api = {
 
   // Admin: Pesan Rekomendasi Hasil Kuis (PBI 15)
   getAdminRekomendasi: () =>
-    request<{ data: RekomendasiKuis[] }>('/admin/rekomendasi-kuis', { cache: 'no-store' }),
+    request<{ data: RekomendasiKuis[] }>("/admin/rekomendasi-kuis", {
+      cache: "no-store",
+    }),
   createRekomendasi: (data: RekomendasiKuisInput) =>
-    request<{ message: string; data: RekomendasiKuis }>('/admin/rekomendasi-kuis', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+    request<{ message: string; data: RekomendasiKuis }>(
+      "/admin/rekomendasi-kuis",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    ),
   updateRekomendasi: (id: number, data: Partial<RekomendasiKuisInput>) =>
-    request<{ message: string; data: RekomendasiKuis }>(`/admin/rekomendasi-kuis/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }),
+    request<{ message: string; data: RekomendasiKuis }>(
+      `/admin/rekomendasi-kuis/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      },
+    ),
   deleteRekomendasi: (id: number) =>
-    request<{ message: string }>(`/admin/rekomendasi-kuis/${id}`, { method: 'DELETE' }),
+    request<{ message: string }>(`/admin/rekomendasi-kuis/${id}`, {
+      method: "DELETE",
+    }),
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: DashboardReportFilters) =>
@@ -205,6 +215,33 @@ export const api = {
   // PBI-01: ringkasan statistik laporan (terbatas sesuai role konselor)
   getReportSummary: () =>
     request<ReportSummary>("/dashboard/reports/summary", { cache: "no-store" }),
+  // PBI-01: unduh CSV laporan sesuai filter aktif lewat fetch Bearer (bukan tautan publik)
+  exportReportsCsv: async (
+    params?: Omit<DashboardReportFilters, "page">,
+  ): Promise<Blob> => {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("youtheal_token")
+        : null;
+    const query = new URLSearchParams(
+      Object.entries(params ?? {}).map(([k, v]) => [k, String(v)]),
+    ).toString();
+    const res = await fetch(
+      `${API_BASE}/dashboard/reports/export${query ? `?${query}` : ""}`,
+      {
+        headers: {
+          Accept: "text/csv",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        cache: "no-store",
+      },
+    );
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw { status: res.status, data: body };
+    }
+    return res.blob();
+  },
   // PBI-03: detail laporan + riwayat tanggapan (termasuk memo internal)
   getReportDetail: (id: number) =>
     request<{ data: DashboardReport }>(`/reports/${id}`, { cache: "no-store" }),
@@ -325,6 +362,35 @@ export const api = {
       method: "DELETE",
     }),
 
+  // PBI-01: pengelolaan institusi mitra (Super Admin, permission institutions.manage)
+  getManagedInstitutions: (
+    filters: { search?: string; is_active?: "1" | "0" } = {},
+  ) => {
+    const params: Record<string, string> = {};
+    if (filters.search) params.search = filters.search;
+    if (filters.is_active) params.is_active = filters.is_active;
+    return request<{ data: ManagedInstitution[] }>("/v1/institutions", {
+      params,
+    });
+  },
+
+  createInstitution: (data: InstitutionPayload) =>
+    request<{ data: ManagedInstitution }>("/v1/institutions", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  updateInstitution: (id: number, data: Partial<InstitutionPayload>) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
+  deactivateInstitution: (id: number) =>
+    request<{ data: ManagedInstitution }>(`/v1/institutions/${id}/deactivate`, {
+      method: "PATCH",
+    }),
+
   updateCounselorAvailability: (id: number, availability: string[]) =>
     request<{
       message: string;
@@ -370,33 +436,28 @@ export const api = {
       params,
     }),
 
-  getFaqs: (params?: { category?: string }) =>
-    request<{ message: string; data: Faq[] }>("/faqs", { params }),
+  // ==========================================
+  // PBI-11: TAG ARTIKEL DAN FAQ
+  // ==========================================
+  getAdminTags: () =>
+    request<{ data: Tag[] }>("/admin/tags"),
 
-  // Admin FAQ: daftar semua FAQ (paginate Laravel)
-  getAdminFaqs: (params?: {
-    search?: string;
-    category?: string;
-    is_active?: number;
-    per_page?: number;
-    page?: number;
-  }) =>
-    request<{ message: string; data: PaginatedFaqs }>("/admin/faqs", {
-      params,
-      cache: "no-store",
-    }),
-  createFaq: (data: FaqPayload) =>
-    request<{ message: string; data: Faq }>("/admin/faqs", {
+  createTag: (data: { name: string }) =>
+    request<{ message: string; data: Tag }>("/admin/tags", {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  updateFaq: (id: number, data: Partial<FaqPayload>) =>
-    request<{ message: string; data: Faq }>(`/admin/faqs/${id}`, {
-      method: "PUT",
+
+  updateTag: (id: number, data: { name: string }) =>
+    request<{ message: string; data: Tag }>(`/admin/tags/${id}`, {
+      method: "PATCH",
       body: JSON.stringify(data),
     }),
-  deleteFaq: (id: number) =>
-    request<{ message: string }>(`/admin/faqs/${id}`, { method: "DELETE" }),
+
+  deleteTag: (id: number) =>
+    request<{ message: string }>(`/admin/tags/${id}`, {
+      method: "DELETE",
+    }),
 };
 
 export type TrackResult = {
@@ -704,29 +765,10 @@ export type ActivityLogPagination = {
   total: number;
 };
 
-export type Faq = {
+//PBI-11: Tag Artikel dan FAQ
+export interface Tag {
   id: number;
-  question: string;
-  answer: string;
-  category: string | null;
-  sort_order: number;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-};
-
-export type FaqPayload = {
-  question: string;
-  answer: string;
-  category?: string | null;
-  sort_order?: number;
-  is_active?: boolean;
-};
-
-export type PaginatedFaqs = {
-  data: Faq[];
-  current_page: number;
-  last_page: number;
-  per_page: number;
-  total: number;
-};
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}

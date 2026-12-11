@@ -656,7 +656,7 @@ export default function HomePage() {
               <SpotlightCard
                 spotlightColor="rgba(2, 132, 199, 0.14)"
                 style={{
-                  padding: "2.25rem",
+                  padding: "1.5rem 2.25rem 2.25rem",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
@@ -670,15 +670,6 @@ export default function HomePage() {
                 }}
               >
                 <div>
-                  <ScrollReveal delay={60} distance={12}>
-                    <div
-                      className="tech-badge tech-badge-cyan"
-                      style={{ marginBottom: "1rem" }}
-                    >
-                      <ActivityIcon size={14} />
-                      <span>REFLEKSI // EMOSI</span>
-                    </div>
-                  </ScrollReveal>
                   <ScrollReveal delay={120} distance={16}>
                     <h2
                       style={{
@@ -780,7 +771,7 @@ export default function HomePage() {
               <SpotlightCard
                 spotlightColor="rgba(56, 189, 248, 0.2)"
                 style={{
-                  padding: "2.25rem",
+                  padding: "1.5rem 2.25rem 2.25rem",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
@@ -796,15 +787,6 @@ export default function HomePage() {
                 }}
               >
                 <div>
-                  <ScrollReveal delay={180} distance={12}>
-                    <div
-                      className="tech-badge tech-badge-glow"
-                      style={{ marginBottom: "1rem" }}
-                    >
-                      <AlertTriangleIcon size={14} />
-                      <span>DETEKSI DINI // EVALUASI</span>
-                    </div>
-                  </ScrollReveal>
                   <ScrollReveal delay={240} distance={16}>
                     <h2
                       style={{
@@ -884,8 +866,9 @@ export default function HomePage() {
                                 }
                                 style={{
                                   padding: "0.6rem 1.3rem",
+                                  background: "transparent",
                                   color: "#ffffff",
-                                  borderColor: "rgba(255,255,255,0.2)",
+                                  borderColor: "rgba(255,255,255,0.35)",
                                 }}
                               >
                                 {question.pilihan_b}
@@ -897,108 +880,80 @@ export default function HomePage() {
 
                     {quizStep > quizQuestions.length && (
                       <div>
-                        {quizPassed ? (
+                        <div
+                          style={{
+                            background: quizPassed
+                              ? "rgba(239, 68, 68, 0.15)"
+                              : "rgba(16, 185, 129, 0.15)",
+                            border: `1px solid ${quizPassed ? "rgba(239, 68, 68, 0.4)" : "rgba(16, 185, 129, 0.4)"}`,
+                            padding: "1.35rem",
+                            borderRadius: "18px",
+                          }}
+                        >
                           <div
                             style={{
-                              background: "rgba(239, 68, 68, 0.15)",
-                              border: "1px solid rgba(239, 68, 68, 0.4)",
-                              padding: "1.35rem",
-                              borderRadius: "18px",
+                              fontWeight: 800,
+                              color: quizPassed ? "#fca5a5" : "#6ee7b7",
+                              marginBottom: "0.4rem",
+                              fontSize: "1rem",
                             }}
                           >
-                            <div
-                              style={{
-                                fontWeight: 800,
-                                color: "#fca5a5",
-                                marginBottom: "0.4rem",
-                                fontSize: "1rem",
-                              }}
-                            >
-                              ⚠ Indikasi Kuat Perundungan
-                            </div>
-                            <p
-                              style={{
-                                fontSize: "0.85rem",
-                                color: "#f1f5f9",
-                                marginBottom: "1.2rem",
-                                lineHeight: 1.6,
-                              }}
-                            >
-                              Pola kejadian menunjukkan tanda perundungan
-                              terstruktur. Kamu berhak merasa aman di lingkungan
-                              sekolah.
-                            </p>
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: "0.75rem",
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              <Link
-                                href="/report"
-                                className="btn-pill-primary"
-                                style={{ fontSize: "0.85rem" }}
-                              >
-                                Buat Laporan Sekarang
-                              </Link>
-                              <button
-                                className="btn-pill-ghost"
-                                onClick={resetQuiz}
-                                style={{
-                                  fontSize: "0.85rem",
-                                  color: "#ffffff",
-                                  borderColor: "rgba(255,255,255,0.2)",
-                                }}
-                              >
-                                Ulangi Kuis
-                              </button>
-                            </div>
+                            {quizRekomendasi?.judul ||
+                              (quizPassed
+                                ? "⚠ Indikasi Kuat Perundungan"
+                                : "✓ Kemungkinan Konflik Interpersonal")}
                           </div>
-                        ) : (
-                          <div
+                          <p
                             style={{
-                              background: "rgba(16, 185, 129, 0.15)",
-                              border: "1px solid rgba(16, 185, 129, 0.4)",
-                              padding: "1.35rem",
-                              borderRadius: "18px",
+                              fontSize: "0.85rem",
+                              color: "#f1f5f9",
+                              marginBottom: "1.2rem",
+                              lineHeight: 1.6,
                             }}
                           >
-                            <div
-                              style={{
-                                fontWeight: 800,
-                                color: "#6ee7b7",
-                                marginBottom: "0.4rem",
-                                fontSize: "1rem",
-                              }}
-                            >
-                              ✓ Kemungkinan Konflik Interpersonal
-                            </div>
-                            <p
-                              style={{
-                                fontSize: "0.85rem",
-                                color: "#f1f5f9",
-                                marginBottom: "1.2rem",
-                                lineHeight: 1.6,
-                              }}
-                            >
-                              Situasi ini kemungkinan adalah kesalahpahaman
-                              biasa. Jika kamu tetap merasa terganggu,
-                              konsultasikan ke guru BK.
-                            </p>
+                            {quizRekomendasi?.pesan ||
+                              (quizPassed
+                                ? "Pola kejadian menunjukkan tanda perundungan terstruktur. Kamu berhak merasa aman di lingkungan sekolah."
+                                : "Situasi ini kemungkinan adalah kesalahpahaman biasa. Jika kamu tetap merasa terganggu, konsultasikan ke guru BK.")}
+                          </p>
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "0.75rem",
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {(() => {
+                              const ctaLabel =
+                                quizRekomendasi?.cta_label ??
+                                (quizPassed ? "Buat Laporan Sekarang" : null);
+                              const ctaUrl =
+                                quizRekomendasi?.cta_url ??
+                                (quizPassed ? "/report" : null);
+                              return ctaLabel && ctaUrl ? (
+                                <Link
+                                  href={ctaUrl}
+                                  className="btn-pill-primary"
+                                  style={{ fontSize: "0.85rem" }}
+                                >
+                                  {ctaLabel}
+                                </Link>
+                              ) : null;
+                            })()}
                             <button
                               className="btn-pill-ghost"
                               onClick={resetQuiz}
                               style={{
                                 fontSize: "0.85rem",
+                                background: "transparent",
                                 color: "#ffffff",
-                                borderColor: "rgba(255,255,255,0.2)",
+                                borderColor: "rgba(255,255,255,0.35)",
                               }}
                             >
                               Ulangi Kuis
                             </button>
                           </div>
-                        )}
+                        </div>
                       </div>
                     )}
                   </ScrollReveal>
