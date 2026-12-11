@@ -2,23 +2,28 @@
 
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AnnouncementController;
+use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CounselorController;
-use App\Http\Controllers\Api\ReportController;
-use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
 use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\HasilKuisController;
-use App\Http\Controllers\Api\RekomendasiKuisController;
-use App\Http\Controllers\Api\SoalKuisController;
-use App\Http\Controllers\Api\SeverityLevelController;
-use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController;
+use App\Http\Controllers\Api\PeerSupporterController;
+use App\Http\Controllers\Api\RekomendasiKuisController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\SeverityLevelController;
+use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\TagController;
 use Illuminate\Support\Facades\Route;
 
-// Public routes
+// ==========================================
+// PUBLIC ROUTES
+// ==========================================
+
 Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
 Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
@@ -37,7 +42,13 @@ Route::get('/tags', [TagController::class, 'publicIndex']);
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
 Route::post('/mood-logs', [MoodController::class, 'log']);             // Log anonim setiap klik mood siswa
 
-// Protected routes (staff only)
+// PBI-22: Pendaftaran Peer Supporter
+Route::post('/v1/peer-supporters', [PeerSupporterController::class, 'store']);
+
+// ==========================================
+// PROTECTED ROUTES
+// ==========================================
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
@@ -100,6 +111,44 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/admin/tags/{tag}', [TagController::class, 'show']);
     Route::patch('/admin/tags/{tag}', [TagController::class, 'update']);
     Route::delete('/admin/tags/{tag}', [TagController::class, 'destroy']);
+
+    // PBI-07: Manajemen Akun Konselor dan Staf Mitra
+    Route::middleware('permission:accounts.manage')->group(function () {
+        Route::get('/v1/counselors', [CounselorController::class, 'index']);
+        Route::post('/v1/counselors', [CounselorController::class, 'store']);
+        Route::get('/v1/counselors/{id}', [CounselorController::class, 'show']);
+        Route::put('/v1/counselors/{id}', [CounselorController::class, 'update']);
+        Route::delete('/v1/counselors/{id}', [CounselorController::class, 'destroy']);
+        Route::patch('/v1/counselors/{id}/availability', [CounselorController::class, 'updateAvailability']);
+    });
+
+    // PBI-01: Manajemen Institusi Mitra
+    Route::middleware('permission:institutions.manage')->group(function () {
+        Route::get('/v1/institutions', [InstitutionController::class, 'index']);
+        Route::post('/v1/institutions', [InstitutionController::class, 'store']);
+        Route::put('/v1/institutions/{id}', [InstitutionController::class, 'update']);
+        Route::patch('/v1/institutions/{id}/deactivate', [InstitutionController::class, 'deactivate']);
+    });
+
+    // PBI-08: Manajemen Role dan Hak Akses
+    Route::middleware('permission:roles.manage')->group(function () {
+        Route::get('/v1/roles', [RoleController::class, 'index']);
+        Route::put('/v1/roles/{id}/permissions', [RoleController::class, 'updatePermissions']);
+    });
+
+    // PBI-09: Riwayat Aktivitas
+    Route::middleware('permission:activity_logs.view')->group(function () {
+        Route::get('/v1/activity-logs', [ActivityLogController::class, 'index']);
+    });
+
+    // PBI-22: CRUD Program Duta / Peer Supporter
+    Route::middleware('permission:accounts.manage')->group(function () {
+        Route::get('/v1/peer-supporters', [PeerSupporterController::class, 'index']);
+        Route::get('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'show']);
+        Route::put('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'update']);
+        Route::patch('/v1/peer-supporters/{id}/status', [PeerSupporterController::class, 'updateStatus']);
+        Route::delete('/v1/peer-supporters/{id}', [PeerSupporterController::class, 'destroy']);
+    });
 });
 
 // Admin article management
