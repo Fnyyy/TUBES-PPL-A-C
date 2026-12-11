@@ -68,7 +68,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/staff/testimonials', [TestimonialController::class, 'index']);
         Route::post('/staff/testimonials', [TestimonialController::class, 'store']);
         Route::put('/staff/testimonials/{id}', [TestimonialController::class, 'update'])->whereNumber('id');
+        Route::delete('/staff/testimonials/trash', [TestimonialController::class, 'emptyTrash']);
         Route::delete('/staff/testimonials/{id}', [TestimonialController::class, 'destroy'])->whereNumber('id');
+        Route::delete('/staff/testimonials/{id}/permanent', [TestimonialController::class, 'forceDestroy'])->whereNumber('id');
         Route::post('/staff/testimonials/{id}/restore', [TestimonialController::class, 'restore'])->whereNumber('id');
     });
 

@@ -63,6 +63,8 @@ class TestimonialTest extends TestCase
         $this->putJson("/api/staff/testimonials/{$testimonial->id}", ['content' => 'Koreksi cerita anonim yang cukup panjang.'])->assertUnauthorized();
         $this->deleteJson("/api/staff/testimonials/{$testimonial->id}")->assertUnauthorized();
         $this->postJson("/api/staff/testimonials/{$testimonial->id}/restore")->assertUnauthorized();
+        $this->deleteJson("/api/staff/testimonials/{$testimonial->id}/permanent")->assertUnauthorized();
+        $this->deleteJson('/api/staff/testimonials/trash')->assertUnauthorized();
     }
 
     public function test_staff_can_create_a_trimmed_testimonial_with_publication_options(): void
@@ -286,5 +288,44 @@ class TestimonialTest extends TestCase
 
         $testimonial->delete();
         $this->deleteJson("/api/staff/testimonials/{$testimonial->id}")->assertNotFound();
+    }
+
+    public function test_staff_can_permanently_delete_only_a_trashed_testimonial(): void
+    {
+        Sanctum::actingAs($this->makeStaff());
+        $trashed = $this->makeTestimonial();
+        $active = $this->makeTestimonial(['author_alias' => 'Cerita yang tetap aktif']);
+        $trashed->delete();
+
+        $this->deleteJson("/api/staff/testimonials/{$trashed->id}/permanent")
+            ->assertOk()
+            ->assertJsonPath('message', 'Testimoni dihapus permanen.');
+        $this->assertDatabaseMissing('testimonials', ['id' => $trashed->id]);
+
+        $this->deleteJson("/api/staff/testimonials/{$active->id}/permanent")->assertNotFound();
+        $this->assertDatabaseHas('testimonials', ['id' => $active->id, 'deleted_at' => null]);
+        $this->deleteJson('/api/staff/testimonials/99999/permanent')->assertNotFound();
+    }
+
+    public function test_staff_can_empty_trash_without_deleting_active_testimonials(): void
+    {
+        Sanctum::actingAs($this->makeStaff());
+        $first = $this->makeTestimonial();
+        $second = $this->makeTestimonial(['author_alias' => 'Cerita kedua di sampah']);
+        $active = $this->makeTestimonial(['author_alias' => 'Cerita aktif']);
+        $first->delete();
+        $second->delete();
+
+        $this->deleteJson('/api/staff/testimonials/trash')
+            ->assertOk()
+            ->assertJsonPath('deleted_count', 2);
+        $this->assertDatabaseMissing('testimonials', ['id' => $first->id]);
+        $this->assertDatabaseMissing('testimonials', ['id' => $second->id]);
+        $this->assertDatabaseHas('testimonials', ['id' => $active->id, 'deleted_at' => null]);
+
+        $this->deleteJson('/api/staff/testimonials/trash')
+            ->assertOk()
+            ->assertJsonPath('deleted_count', 0)
+            ->assertJsonPath('message', 'Sampah testimoni sudah kosong.');
     }
 }
