@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CounselingNoteController; // [PBI-17]
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
@@ -40,6 +41,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/admin/mood-options/{moodOption}', [MoodController::class, 'update']);
     Route::delete('/admin/mood-options/{moodOption}', [MoodController::class, 'destroy']);
     Route::get('/admin/mood-stats', [MoodController::class, 'stats']);
+
+    // [PBI-17 CRU] Catatan / Rekam Hasil Konseling (tanpa edit konten asli & tanpa delete)
+    Route::get('/counseling-notes', [CounselingNoteController::class, 'index']);
+    Route::post('/counseling-notes', [CounselingNoteController::class, 'store']);
+    Route::get('/counseling-notes/{counselingNote}', [CounselingNoteController::class, 'show']);
+    Route::post('/counseling-notes/{counselingNote}/addendum', [CounselingNoteController::class, 'addendum']);
 
     // CRUD soal kuis (PBI 13)
     Route::get('/admin/soal-kuis', [SoalKuisController::class, 'index']);
