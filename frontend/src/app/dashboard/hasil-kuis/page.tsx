@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, extractApiError, HasilKuis, HasilKuisStatistik } from '@/lib/api';
+import { api, extractApiError, HasilKuis, HasilKuisStatistik, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
 import {
   ActivityIcon,
   AlertTriangleIcon,
@@ -12,11 +12,6 @@ import {
   PencilIcon,
   TrashIcon,
 } from '@/components/Icons';
-
-const KATEGORI_OPTIONS = [
-  'Indikasi Kuat Perundungan',
-  'Kemungkinan Konflik Interpersonal',
-];
 
 type Period = 'week' | 'month' | 'all';
 type Feedback = { type: 'success' | 'error'; text: string };
@@ -30,7 +25,7 @@ export default function HasilKuisPage() {
 
   // Modal koreksi kategori
   const [editing, setEditing] = useState<HasilKuis | null>(null);
-  const [kategoriInput, setKategoriInput] = useState(KATEGORI_OPTIONS[0]);
+  const [kategoriInput, setKategoriInput] = useState<string>(KATEGORI_HASIL_OPTIONS[0]);
   const [saving, setSaving] = useState(false);
 
   // Retensi bulk delete
@@ -214,7 +209,7 @@ export default function HasilKuisPage() {
         </div>
 
         {(stats?.breakdown ?? []).map((item) => {
-          const isIndikasi = item.kategori === KATEGORI_OPTIONS[0];
+          const isIndikasi = item.kategori === KATEGORI_HASIL_OPTIONS[0];
           return (
             <div key={item.kategori} className="card" style={{ padding: '1.1rem 1.25rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
@@ -320,7 +315,7 @@ export default function HasilKuisPage() {
               </thead>
               <tbody>
                 {stats.data.map((item) => {
-                  const isIndikasi = item.kategori_hasil === KATEGORI_OPTIONS[0];
+                  const isIndikasi = item.kategori_hasil === KATEGORI_HASIL_OPTIONS[0];
                   return (
                     <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.9rem 1.25rem', fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
@@ -413,7 +408,7 @@ export default function HasilKuisPage() {
                   onChange={(e) => setKategoriInput(e.target.value)}
                   style={{ fontSize: '0.875rem' }}
                 >
-                  {KATEGORI_OPTIONS.map((opt) => (
+                  {KATEGORI_HASIL_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
                     </option>

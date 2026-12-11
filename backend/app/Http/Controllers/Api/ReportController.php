@@ -154,25 +154,20 @@ class ReportController extends Controller
     }
 
     /**
-     * Menampilkan laporan sesuai role dan institusi.
+     * Laporan yang dapat diakses beserta filter dan urutan dashboard (PBI-01).
+     * Dipakai bersama oleh daftar laporan dan ekspor CSV agar hasilnya konsisten.
      */
-    public function index(Request $request): JsonResponse
+    private function filteredReports(Request $request, array $filters): Builder
     {
-        $filters = $request->validate([
-            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
-            'search' => 'nullable|string|max:100',
-            'source' => 'nullable|in:public,school',
-            'severity' => 'nullable|in:Ringan,Sedang,Parah',
-            'page' => 'nullable|integer|min:1',
-        ]);
-
-        $reports = $this->accessibleReports($request)
-            ->with(['category', 'institution:id,name'])
+        return $this->accessibleReports($request)
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status))
             // Kanal pelaporan: Publik vs Sekolah Mitra
             ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
             // Tingkat urgensi
             ->when($filters['severity'] ?? null, fn (Builder $q, string $severity) => $q->where('severity', $severity))
+            // Rentang tanggal pengiriman laporan (inklusif awal s.d. akhir hari)
+            ->when($filters['date_from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['date_to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to))
             ->when($filters['search'] ?? null, function (Builder $q, string $search) {
                 // Cari berdasarkan kode tiket, pelaku, deskripsi, atau lokasi kejadian.
                 $q->where(function (Builder $inner) use ($search) {
@@ -182,10 +177,175 @@ class ReportController extends Controller
                         ->orWhere('incident_location', 'like', "%{$search}%");
                 });
             })
+            ->when(
+                ($filters['sort'] ?? 'latest') === 'priority',
+                fn (Builder $q) => $this->applyPriorityOrder($q)
+            )
             ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Menampilkan laporan sesuai role dan institusi.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $request->filled('date_from') ? 'after_or_equal:date_from' : null,
+            ])),
+            'page' => 'nullable|integer|min:1',
+            'sort' => 'nullable|in:priority,latest',
+        ]);
+
+        $reports = $this->filteredReports($request, $filters)
+            ->with(['category', 'institution:id,name'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(15);
 
         return response()->json($reports);
+    }
+
+    /**
+     * Ekspor laporan ke CSV untuk Guru BK/konselor (PBI-01).
+     * Memakai cakupan role dan filter yang sama dengan daftar laporan. Sengaja tidak
+     * memuat kronologi, nama pelaku, path bukti, maupun memo internal demi privasi pelapor.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $request->validate([
+            'status' => 'nullable|in:Pending,Investigating,Ditanggapi',
+            'search' => 'nullable|string|max:100',
+            'source' => 'nullable|in:public,school',
+            'severity' => 'nullable|in:Ringan,Sedang,Parah',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => array_values(array_filter([
+                'nullable',
+                'date_format:Y-m-d',
+                $request->filled('date_from') ? 'after_or_equal:date_from' : null,
+            ])),
+            'sort' => 'nullable|in:priority,latest',
+        ]);
+
+        $query = $this->filteredReports($request, $filters)
+            ->with(['category:id,name', 'institution:id,name'])
+            ->withCount('responses');
+
+        $total = (clone $query)->toBase()->getCountForPagination();
+
+        ActivityLogger::log(
+            'reports_exported',
+            "Mengekspor {$total} laporan ke CSV.",
+            null,
+            null,
+            ['filters' => array_filter($filters, fn ($v) => $v !== null && $v !== ''), 'total' => $total]
+        );
+
+        $filename = 'laporan-youthheal-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            // BOM UTF-8 agar Excel membaca karakter non-ASCII dengan benar.
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Kode Tiket', 'Kanal', 'Institusi', 'Kategori', 'Urgensi', 'Status',
+                'Tanggal Kejadian', 'Lokasi', 'Tanggal Lapor', 'Jumlah Tanggapan',
+            ]);
+
+            $query->chunk(200, function ($reports) use ($out) {
+                foreach ($reports as $r) {
+                    fputcsv($out, array_map([$this, 'csvSafe'], [
+                        $r->tracking_code,
+                        $r->source === 'school' ? 'Sekolah Mitra' : 'Publik',
+                        $r->institution?->name ?? '-',
+                        $r->category?->name ?? '-',
+                        $r->severity ?? '-',
+                        $r->status,
+                        $r->incident_date?->format('Y-m-d') ?? '',
+                        $r->incident_location ?? '',
+                        $r->created_at->format('Y-m-d H:i:s'),
+                        $r->responses_count,
+                    ]));
+                }
+            });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Cegah injeksi formula spreadsheet pada sel yang diawali = + - @ (isi lokasi dari pelapor).
+     */
+    private function csvSafe(mixed $value): mixed
+    {
+        if (is_string($value) && $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Urutan prioritas darurat (PBI-01): Parah > Sedang > Ringan > tanpa urgensi,
+     * lalu laporan Pending lebih dulu. CASE standar SQL agar jalan di SQLite & PostgreSQL.
+     */
+    private function applyPriorityOrder(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw("CASE severity WHEN 'Parah' THEN 0 WHEN 'Sedang' THEN 1 WHEN 'Ringan' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE status WHEN 'Pending' THEN 0 ELSE 1 END");
+    }
+
+    /**
+     * Ringkasan statistik laporan untuk kartu dashboard konselor (PBI-01).
+     * Memakai accessibleReports() sehingga angka tetap terbatas per role.
+     */
+    public function summary(Request $request): JsonResponse
+    {
+        $count = fn (string $column) => $this->accessibleReports($request)
+            ->selectRaw("{$column} as label, count(*) as total")
+            ->groupBy($column)
+            ->pluck('total', 'label');
+
+        $byStatus = $count('status');
+        $bySource = $count('source');
+        $bySeverity = $count('severity');
+
+        // 7 hari terakhir, termasuk hari ini.
+        $recent = $this->accessibleReports($request)
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->count();
+
+        return response()->json([
+            'total' => $this->accessibleReports($request)->count(),
+            'by_status' => [
+                'Pending' => (int) ($byStatus['Pending'] ?? 0),
+                'Investigating' => (int) ($byStatus['Investigating'] ?? 0),
+                'Ditanggapi' => (int) ($byStatus['Ditanggapi'] ?? 0),
+            ],
+            'by_source' => [
+                'public' => (int) ($bySource['public'] ?? 0),
+                'school' => (int) ($bySource['school'] ?? 0),
+            ],
+            'by_severity' => [
+                'Ringan' => (int) ($bySeverity['Ringan'] ?? 0),
+                'Sedang' => (int) ($bySeverity['Sedang'] ?? 0),
+                'Parah' => (int) ($bySeverity['Parah'] ?? 0),
+            ],
+            'last_7_days' => $recent,
+        ]);
     }
 
     /**
