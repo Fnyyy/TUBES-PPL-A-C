@@ -399,6 +399,14 @@ export default function DashboardPage() {
             Statistik Kuis
           </Link>
           <Link
+            href="/dashboard/rekomendasi-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <MessageSquareIcon size={15} />
+            Pesan Rekomendasi
+          </Link>
+          <Link
             href="/dashboard/soal-kuis"
             className="btn btn-secondary"
             style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
