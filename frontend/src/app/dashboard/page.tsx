@@ -17,8 +17,10 @@ import {
   FileTextIcon,
   MegaphoneIcon,
   ActivityIcon,
+  HeartHandshakeIcon,
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
+import TestimonialManager from '@/components/TestimonialManager';
 
 const EMERGENCY_OVERDUE_MS = 24 * 60 * 60 * 1000;
 
@@ -35,7 +37,7 @@ const isEmergencyOverdue = (r: DashboardReport) =>
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<'reports' | 'announcements'>('reports');
+  const [activeTab, setActiveTab] = useState<'reports' | 'testimonials' | 'announcements'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
@@ -418,6 +420,15 @@ export default function DashboardPage() {
           <FileTextIcon size={16} />
           Laporan Siswa
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('testimonials')}
+          className={`btn ${activeTab === 'testimonials' ? 'btn-primary' : 'btn-secondary'}`}
+          style={{ padding: '0.55rem 1.05rem', fontSize: '0.85rem' }}
+        >
+          <HeartHandshakeIcon size={16} />
+          Cerita Pemulihan
+        </button>
         {user?.role === 'admin' && (
           <button
             type="button"
@@ -433,6 +444,8 @@ export default function DashboardPage() {
 
       {activeTab === 'announcements' && user?.role === 'admin' ? (
         <AnnouncementManager />
+      ) : activeTab === 'testimonials' ? (
+        <TestimonialManager />
       ) : (
         <>
       {/* [PBI-16 READ] Widget Statistik Agregat Kondisi Emosional Siswa (Mood Tracker) */}

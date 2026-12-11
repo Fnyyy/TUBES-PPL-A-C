@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\TestimonialController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -24,6 +25,7 @@ Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // P
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
+Route::get('/testimonials', [TestimonialController::class, 'publicIndex']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 
@@ -58,6 +60,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/reports/{report}/respond', [ReportController::class, 'respond'])
         ->middleware('permission:reports.public.manage,reports.school.manage');
+
+    // PBI-20: CRUD Testimoni / Cerita Keberhasilan (Staff)
+    Route::get('/staff/testimonials', [TestimonialController::class, 'index']);
+    Route::post('/staff/testimonials', [TestimonialController::class, 'store']);
+    Route::put('/staff/testimonials/{id}', [TestimonialController::class, 'update'])
+        ->whereNumber('id');
+    Route::delete('/staff/testimonials/{id}', [TestimonialController::class, 'destroy'])
+        ->whereNumber('id');
 
     // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik Agregat
     Route::get('/admin/mood-options', [MoodController::class, 'index']);

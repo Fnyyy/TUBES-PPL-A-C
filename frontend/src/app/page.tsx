@@ -25,6 +25,7 @@ import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
 import AnnouncementBanner from '@/components/AnnouncementBanner';
 import ArticleSection from '@/components/ArticleSection';
+import TestimonialSection from '@/components/TestimonialSection';
 import { api } from '@/lib/api';
 import type { SoalKuis, MoodOption } from '@/lib/api';
 
@@ -676,6 +677,9 @@ export default function HomePage() {
 
       {/* Berita / Artikel */}
       <ArticleSection />
+
+      {/* Testimoni / Cerita Keberhasilan */}
+      <TestimonialSection />
 
       {/* Emergency Crisis Hotlines */}
       <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #091225 0%, #172554 100%)' }}>

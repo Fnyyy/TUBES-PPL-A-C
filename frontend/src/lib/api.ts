@@ -114,6 +114,9 @@ export const api = {
   // Pengumuman publik & mitra (PBI 19)
   getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
 
+  // Testimoni / Cerita Keberhasilan (PBI 20)
+  getTestimonials: () => request<{ data: Testimonial[] }>('/testimonials', { cache: 'no-store' }),
+
   // Auth
   login: (email: string, password: string) =>
     request<{ user: User; token: string }>("/login", {
@@ -208,6 +211,24 @@ export const api = {
     }),
   deleteAnnouncement: (id: number) =>
     request<{ message: string }>(`/admin/announcements/${id}`, {
+      method: 'DELETE',
+    }),
+
+  // Staff Testimonials (PBI 20)
+  getStaffTestimonials: (params?: { search?: string }) =>
+    request<{ data: Testimonial[] }>('/staff/testimonials', { params, cache: 'no-store' }),
+  createTestimonial: (payload: TestimonialPayload) =>
+    request<{ message: string; data: Testimonial }>('/staff/testimonials', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateTestimonial: (id: number, payload: Partial<TestimonialPayload>) =>
+    request<{ message: string; data: Testimonial }>(`/staff/testimonials/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteTestimonial: (id: number) =>
+    request<{ message: string }>(`/staff/testimonials/${id}`, {
       method: 'DELETE',
     }),
 
@@ -507,6 +528,25 @@ export type AnnouncementPayload = {
   start_date: string;
   end_date: string;
   is_active?: boolean;
+};
+
+export type TestimonialStatus = 'published' | 'scheduled';
+
+export type Testimonial = {
+  id: number;
+  author_alias: string;
+  content: string;
+  published_at: string;
+  status?: TestimonialStatus;
+  author?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type TestimonialPayload = {
+  author_alias: string;
+  content: string;
+  published_at: string;
 };
 
 export type SoalKuisInput = {
