@@ -71,6 +71,20 @@ export const api = {
   getMoodStats: (params?: { start_date?: string; end_date?: string }) =>
     request<MoodStatsResponse>('/admin/mood-stats', { params }),
 
+  // [PBI-17 READ] Cari & baca riwayat catatan konseling
+  getCounselingNotes: (params?: { search?: string; date?: string; page?: string }) =>
+    request<Paginated<CounselingNote>>('/counseling-notes', { params }),
+  getCounselingNote: (id: number) => request<CounselingNote>(`/counseling-notes/${id}`),
+  // [PBI-17 CREATE] Tambah catatan rahasia setelah sesi
+  createCounselingNote: (data: { student_name: string; session_date: string; content: string }) =>
+    request<CounselingNote>('/counseling-notes', { method: 'POST', body: JSON.stringify(data) }),
+  // [PBI-17 UPDATE] Tambah addendum (append-only)
+  addCounselingAddendum: (id: number, content: string) =>
+    request<CounselingNote>(`/counseling-notes/${id}/addendum`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+
   submitReport: (data: FormData) =>
     request<{ message: string; tracking_code: string }>("/reports", {
       method: "POST",
@@ -312,6 +326,28 @@ export type HasilKuisStatistik = {
 };
 
 // [PBI-16 CREATE] Tipe opsi mood dari DB
+// [PBI-17] Tipe catatan konseling
+export type CounselingAddendum = { content: string; added_by: string; added_at: string };
+
+export type CounselingNote = {
+  id: number;
+  record_code: string;
+  student_name: string;
+  session_date: string;
+  content: string;
+  addendums: CounselingAddendum[];
+  addendum_count: number;
+  author: string | null;
+  created_at: string;
+};
+
+export type Paginated<T> = {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  total: number;
+};
+
 export type MoodOption = {
   id: number;
   label: string;
