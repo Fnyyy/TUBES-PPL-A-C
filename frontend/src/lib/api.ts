@@ -1,6 +1,8 @@
 const API_BASE = "/api";
 
-type FetchOptions = RequestInit & { params?: Record<string, string | number> };
+type FetchOptions = RequestInit & {
+  params?: Record<string, string | undefined>;
+};
 
 async function request<T>(
   endpoint: string,
@@ -10,10 +12,15 @@ async function request<T>(
   let url = `${API_BASE}${endpoint}`;
 
   if (params) {
-    const query = new URLSearchParams(
-      Object.entries(params).map(([k, v]) => [k, String(v)]),
-    ).toString();
-    url += `?${query}`;
+    const queryParams = Object.entries(params).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ''
+    );
+
+    const query = new URLSearchParams(queryParams).toString();
+
+    if (query) {
+      url += `?${query}`;
+    }
   }
 
   const token =
@@ -21,15 +28,18 @@ async function request<T>(
       ? localStorage.getItem("youtheal_token")
       : null;
 
+  const isFormData =
+    typeof FormData !== 'undefined' && init.body instanceof FormData;
+
   const res = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(!(init.body instanceof FormData) && {
-        "Content-Type": "application/json",
-      }),
-      ...init.headers,
-    },
+  headers: {
+  Accept: 'application/json',
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  ...(!isFormData && {
+    'Content-Type': 'application/json',
+  }),
+  ...init.headers,
+},
     ...init,
   });
 
@@ -437,26 +447,81 @@ export const api = {
     }),
 
   // ==========================================
-  // PBI-11: TAG ARTIKEL DAN FAQ
+  // PBI-22: MANAJEMEN PEER SUPPORTER
   // ==========================================
-  getAdminTags: () =>
-    request<{ data: Tag[] }>("/admin/tags"),
 
-  createTag: (data: { name: string }) =>
-    request<{ message: string; data: Tag }>("/admin/tags", {
-      method: "POST",
+  getPeerSupporters: (params?: {
+    page?: string;
+    search?: string;
+    verification_status?: string;
+    is_active?: string;
+  }) =>
+    request<{
+      message: string;
+      data: PeerSupporterPagination;
+    }>('/v1/peer-supporters', {
+      params,
+    }),
+
+  getPeerSupporter: (id: number) =>
+    request<{
+      data: PeerSupporter;
+    }>(`/v1/peer-supporters/${id}`),
+
+  createPeerSupporter: (data: {
+    name: string;
+    email: string;
+    phone: string;
+    institution: string;
+    motivation: string;
+    code_of_conduct_accepted: boolean;
+  }) =>
+    request<{
+      message: string;
+      data: PeerSupporter;
+    }>('/v1/peer-supporters', {
+      method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  updateTag: (id: number, data: { name: string }) =>
-    request<{ message: string; data: Tag }>(`/admin/tags/${id}`, {
-      method: "PATCH",
+  updatePeerSupporter: (
+    id: number,
+    data: Partial<{
+      name: string;
+      email: string;
+      phone: string;
+      institution: string;
+      motivation: string;
+    }>
+  ) =>
+    request<{
+      message: string;
+      data: PeerSupporter;
+    }>(`/v1/peer-supporters/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(data),
     }),
 
-  deleteTag: (id: number) =>
-    request<{ message: string }>(`/admin/tags/${id}`, {
-      method: "DELETE",
+  updatePeerSupporterStatus: (
+    id: number,
+    data: {
+      verification_status?: 'pending' | 'verified' | 'rejected';
+      is_active?: boolean;
+    }
+  ) =>
+    request<{
+      message: string;
+      data: PeerSupporter;
+    }>(`/v1/peer-supporters/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  deletePeerSupporter: (id: number) =>
+    request<{
+      message: string;
+    }>(`/v1/peer-supporters/${id}`, {
+      method: 'DELETE',
     }),
 };
 
@@ -719,7 +784,10 @@ export type CounselorAccount = {
   };
 };
 
-// PBI-08: Permission
+// ==========================================
+// PBI-08: ROLE DAN PERMISSION
+// ==========================================
+
 export type RolePermission = {
   id: number;
   name: string;
@@ -727,7 +795,6 @@ export type RolePermission = {
   description: string | null;
 };
 
-// PBI-08: Role
 export type RoleAccess = {
   id: number;
   name: string;
@@ -736,7 +803,10 @@ export type RoleAccess = {
   permissions: RolePermission[];
 };
 
-// PBI-09: Activity Log
+// ==========================================
+// PBI-09: ACTIVITY LOG
+// ==========================================
+
 export type ActivityLog = {
   id: number;
   user_id: number | null;
@@ -756,7 +826,6 @@ export type ActivityLog = {
   } | null;
 };
 
-// PBI-09: Pagination Activity Log
 export type ActivityLogPagination = {
   current_page: number;
   data: ActivityLog[];
@@ -765,10 +834,29 @@ export type ActivityLogPagination = {
   total: number;
 };
 
-//PBI-11: Tag Artikel dan FAQ
-export interface Tag {
+// ==========================================
+// PBI-22: PEER SUPPORTER
+// ==========================================
+
+export type PeerSupporter = {
   id: number;
   name: string;
-  created_at?: string;
-  updated_at?: string;
-}
+  email: string;
+  phone: string;
+  institution: string;
+  motivation: string;
+  code_of_conduct_accepted: boolean;
+  accepted_at: string | null;
+  verification_status: 'pending' | 'verified' | 'rejected';
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PeerSupporterPagination = {
+  current_page: number;
+  data: PeerSupporter[];
+  last_page: number;
+  per_page: number;
+  total: number;
+};
