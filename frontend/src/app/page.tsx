@@ -26,15 +26,9 @@ import AnnouncementBanner from '@/components/AnnouncementBanner';
 import ArticleSection from '@/components/ArticleSection';
 import FaqSection from '@/components/reactbits/FaqSection';
 import EmergencyContactsWidget from '@/components/EmergencyContactsWidget';
+import TestimonialSection from '@/components/TestimonialSection';
 import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
-import type { RekomendasiKuis, SoalKuis } from '@/lib/api';
-
-type MoodOption = {
-  id: number;
-  label: string;
-  emoji: string;
-  color?: string;
-};
+import type { RekomendasiKuis, SoalKuis, MoodOption } from '@/lib/api';
 
 type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
   id_soal?: number;
@@ -1397,6 +1391,9 @@ export default function HomePage() {
       </section>
 
       <ArticleSection />
+
+      {/* Testimoni / Cerita Keberhasilan */}
+      <TestimonialSection />
 
       <EmergencyContactsWidget />
 

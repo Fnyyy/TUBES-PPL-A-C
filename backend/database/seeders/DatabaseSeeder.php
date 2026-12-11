@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\HasilKuis;
 use App\Models\RekomendasiKuis;
 use App\Models\SoalKuis;
+use App\Models\Testimonial;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -69,6 +70,34 @@ class DatabaseSeeder extends Seeder
                 'end_date'     => now()->addDays(14)->toDateString(),
                 'is_active'    => true,
             ]);
+        }
+
+        // Default published survivor testimonials (PBI 20)
+        if (Testimonial::count() === 0) {
+            $testimonials = [
+                [
+                    'user_id'      => $admin->id,
+                    'author_alias' => 'Siswa Anonim · Kelas XI',
+                    'content'      => 'Awalnya saya takut melapor karena pelaku berasal dari kelompok populer di sekolah. Melalui YouthHeal, laporan saya ditangani dengan sangat rahasia hingga saya bisa kembali belajar dengan tenang.',
+                    'published_at' => now()->subDays(10)->toDateString(),
+                ],
+                [
+                    'user_id'      => $admin->id,
+                    'author_alias' => 'Siswa SMP · Terlindungi',
+                    'content'      => 'Pendampingan konselor membuat saya sadar bahwa perundungan siber bukan kesalahan saya. Kode tiket rahasia sangat membantu memantau tindak lanjut tanpa identitas saya terbongkar.',
+                    'published_at' => now()->subDays(5)->toDateString(),
+                ],
+                [
+                    'user_id'      => $admin->id,
+                    'author_alias' => 'Alumni Sekolah Mitra',
+                    'content'      => 'Terima kasih kepada tim konseling yang mendengarkan dengan empati dan memediasi pihak sekolah secara adil. Sekarang saya lebih percaya diri untuk bersuara dan mendukung teman sebaya.',
+                    'published_at' => now()->subDays(2)->toDateString(),
+                ],
+            ];
+
+            foreach ($testimonials as $item) {
+                Testimonial::create($item);
+            }
         }
 
         // Soal kuis deteksi dini (PBI 13)
