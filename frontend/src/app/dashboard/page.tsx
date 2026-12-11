@@ -92,6 +92,33 @@ export default function DashboardPage() {
     loadMoodStats(7);
   }, []);
 
+  useEffect(() => {
+    const fetchFaqOverview = async () => {
+      setFaqsLoading(true);
+      setFaqsError(false);
+
+      try {
+        const [latest, active] = await Promise.all([
+          // 4 FAQ teratas sesuai urutan, sekaligus ambil total semua FAQ
+          api.getAdminFaqs({ per_page: 4 }),
+          // Hanya butuh angka total FAQ aktif
+          api.getAdminFaqs({ is_active: 1, per_page: 1 }),
+        ]);
+
+        setFaqs(latest.data.data);
+        setTotalFaqs(latest.data.total);
+        setActiveFaqs(active.data.total);
+      } catch (err) {
+        console.error("Gagal memuat overview FAQ:", err);
+        setFaqsError(true);
+      } finally {
+        setFaqsLoading(false);
+      }
+    };
+
+    fetchFaqOverview();
+  }, []);
+
   // [PBI-16 READ + UPDATE] Statistik mood; days: 7/30/0(semua) atau -1 (rentang tanggal kustom)
   const fmtDate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
