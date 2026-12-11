@@ -130,5 +130,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::apiResource('categories', CategoryController::class);
     Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
     Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']); // [PBI-05]
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']); // [PBI-05]
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
 });
