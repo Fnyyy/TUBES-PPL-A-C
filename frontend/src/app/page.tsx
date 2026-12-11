@@ -12,7 +12,6 @@ import {
   UsersIcon,
   AlertTriangleIcon,
   PhoneIcon,
-  ActivityIcon,
 } from '@/components/Icons';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
 import ShinyText from '@/components/reactbits/ShinyText';
@@ -23,10 +22,8 @@ import ScrollReveal from '@/components/reactbits/ScrollReveal';
 import ScrollTextReveal from '@/components/reactbits/ScrollTextReveal';
 import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
-import AnnouncementBanner from '@/components/AnnouncementBanner';
-import ArticleSection from '@/components/ArticleSection';
-import { api } from '@/lib/api';
-import type { SoalKuis, MoodOption } from '@/lib/api';
+import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
+import type { RekomendasiKuis, SoalKuis } from '@/lib/api';
 
 type QuizItem = Pick<SoalKuis, 'pertanyaan' | 'pilihan_a' | 'pilihan_b' | 'bobot_a' | 'bobot_b'> & {
   id_soal?: number;
@@ -138,6 +135,7 @@ export default function HomePage() {
   const [quizStep, setQuizStep] = useState(1);
   const [quizScore, setQuizScore] = useState(0);
   const [quizAnswers, setQuizAnswers] = useState<{ id_soal: number; pilihan: 'a' | 'b' }[]>([]);
+  const [quizRekomendasi, setQuizRekomendasi] = useState<RekomendasiKuis | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -177,6 +175,9 @@ export default function HomePage() {
     setQuizStep((prev) => prev + 1);
 
     if (isLast) {
+      const passed = maxQuizScore > 0 && nextScore >= Math.ceil(maxQuizScore / 2);
+      const hasilKategori = passed ? KATEGORI_HASIL_OPTIONS[0] : KATEGORI_HASIL_OPTIONS[1];
+
       const payload =
         nextAnswers.length > 0
           ? { answers: nextAnswers }
@@ -184,6 +185,15 @@ export default function HomePage() {
       api.submitQuiz(payload).catch(() => {
         // Pencatatan hasil bersifat non-blocking agar UX siswa tetap lancar.
       });
+
+      api
+        .getPublicRekomendasi(hasilKategori)
+        .then((res) => {
+          setQuizRekomendasi(res.data || null);
+        })
+        .catch(() => {
+          setQuizRekomendasi(null);
+        });
     }
   };
 
@@ -191,6 +201,7 @@ export default function HomePage() {
     setQuizStep(1);
     setQuizScore(0);
     setQuizAnswers([]);
+    setQuizRekomendasi(null);
   };
 
   const categories = [
@@ -377,15 +388,9 @@ export default function HomePage() {
           <ScrollReveal delay={0} distance={24}>
             <SpotlightCard
               spotlightColor="rgba(2, 132, 199, 0.14)"
-              style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', borderRadius: '28px', border: '1px solid rgba(226, 232, 240, 0.9)', background: 'rgba(255, 255, 255, 0.88)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 16px 40px -8px rgba(37, 99, 235, 0.12)' }}
+              style={{ padding: '1.5rem 2.25rem 2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', borderRadius: '28px', border: '1px solid rgba(226, 232, 240, 0.9)', background: 'rgba(255, 255, 255, 0.88)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 16px 40px -8px rgba(37, 99, 235, 0.12)' }}
             >
               <div>
-                <ScrollReveal delay={60} distance={12}>
-                  <div className="tech-badge tech-badge-cyan" style={{ marginBottom: '1rem' }}>
-                    <ActivityIcon size={14} />
-                    <span>REFLEKSI // EMOSI</span>
-                  </div>
-                </ScrollReveal>
                 <ScrollReveal delay={120} distance={16}>
                   <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '0.65rem', color: 'var(--text)' }}>
                     <ScrollTextReveal text="Bagaimana perasaanmu saat ini?" delay={140} wordDelay={35} />
@@ -433,15 +438,9 @@ export default function HomePage() {
           <ScrollReveal delay={160} distance={24}>
             <SpotlightCard
               spotlightColor="rgba(56, 189, 248, 0.2)"
-              style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', borderRadius: '28px', border: '1px solid rgba(56, 189, 248, 0.25)', background: 'linear-gradient(145deg, rgba(9, 18, 37, 0.88) 0%, rgba(23, 37, 84, 0.88) 100%)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', color: '#ffffff', boxShadow: '0 16px 40px -8px rgba(15, 23, 42, 0.35)' }}
+              style={{ padding: '1.5rem 2.25rem 2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', borderRadius: '28px', border: '1px solid rgba(56, 189, 248, 0.25)', background: 'linear-gradient(145deg, rgba(9, 18, 37, 0.88) 0%, rgba(23, 37, 84, 0.88) 100%)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', color: '#ffffff', boxShadow: '0 16px 40px -8px rgba(15, 23, 42, 0.35)' }}
             >
               <div>
-                <ScrollReveal delay={180} distance={12}>
-                  <div className="tech-badge tech-badge-glow" style={{ marginBottom: '1rem' }}>
-                    <AlertTriangleIcon size={14} />
-                    <span>DETEKSI DINI // EVALUASI</span>
-                  </div>
-                </ScrollReveal>
                 <ScrollReveal delay={240} distance={16}>
                   <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '0.65rem', color: '#ffffff' }}>
                     <ScrollTextReveal text="Apakah kamu sedang mengalami bullying?" delay={260} wordDelay={35} />
@@ -465,7 +464,7 @@ export default function HomePage() {
                           <button className="btn-pill-primary" onClick={() => handleQuizAnswer(question.bobot_a, 'a', question.id_soal)} style={{ padding: '0.6rem 1.3rem' }}>
                             {question.pilihan_a}
                           </button>
-                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b, 'b', question.id_soal)} style={{ padding: '0.6rem 1.3rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
+                          <button className="btn-pill-ghost" onClick={() => handleQuizAnswer(question.bobot_b, 'b', question.id_soal)} style={{ padding: '0.6rem 1.3rem', background: 'transparent', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }}>
                             {question.pilihan_b}
                           </button>
                         </div>
@@ -475,36 +474,50 @@ export default function HomePage() {
 
                   {quizStep > quizQuestions.length && (
                     <div>
-                      {quizPassed ? (
-                        <div style={{ background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', padding: '1.35rem', borderRadius: '18px' }}>
-                          <div style={{ fontWeight: 800, color: '#fca5a5', marginBottom: '0.4rem', fontSize: '1rem' }}>
-                            ⚠ Indikasi Kuat Perundungan
-                          </div>
-                          <p style={{ fontSize: '0.85rem', color: '#f1f5f9', marginBottom: '1.2rem', lineHeight: 1.6 }}>
-                            Pola kejadian menunjukkan tanda perundungan terstruktur. Kamu berhak merasa aman di lingkungan sekolah.
-                          </p>
-                          <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                            <Link href="/report" className="btn-pill-primary" style={{ fontSize: '0.85rem' }}>
-                              Buat Laporan Sekarang
-                            </Link>
-                            <button className="btn-pill-ghost" onClick={resetQuiz} style={{ fontSize: '0.85rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
-                              Ulangi Kuis
-                            </button>
-                          </div>
+                      <div
+                        style={{
+                          background: quizPassed ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                          border: `1px solid ${quizPassed ? 'rgba(239, 68, 68, 0.4)' : 'rgba(16, 185, 129, 0.4)'}`,
+                          padding: '1.35rem',
+                          borderRadius: '18px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            color: quizPassed ? '#fca5a5' : '#6ee7b7',
+                            marginBottom: '0.4rem',
+                            fontSize: '1rem',
+                          }}
+                        >
+                          {quizRekomendasi?.judul ||
+                            (quizPassed ? '⚠ Indikasi Kuat Perundungan' : '✓ Kemungkinan Konflik Interpersonal')}
                         </div>
-                      ) : (
-                        <div style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.4)', padding: '1.35rem', borderRadius: '18px' }}>
-                          <div style={{ fontWeight: 800, color: '#6ee7b7', marginBottom: '0.4rem', fontSize: '1rem' }}>
-                            ✓ Kemungkinan Konflik Interpersonal
-                          </div>
-                          <p style={{ fontSize: '0.85rem', color: '#f1f5f9', marginBottom: '1.2rem', lineHeight: 1.6 }}>
-                            Situasi ini kemungkinan adalah kesalahpahaman biasa. Jika kamu tetap merasa terganggu, konsultasikan ke guru BK.
-                          </p>
-                          <button className="btn-pill-ghost" onClick={resetQuiz} style={{ fontSize: '0.85rem', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }}>
+                        <p style={{ fontSize: '0.85rem', color: '#f1f5f9', marginBottom: '1.2rem', lineHeight: 1.6 }}>
+                          {quizRekomendasi?.pesan ||
+                            (quizPassed
+                              ? 'Pola kejadian menunjukkan tanda perundungan terstruktur. Kamu berhak merasa aman di lingkungan sekolah.'
+                              : 'Situasi ini kemungkinan adalah kesalahpahaman biasa. Jika kamu tetap merasa terganggu, konsultasikan ke guru BK.')}
+                        </p>
+                        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                          {(() => {
+                            const ctaLabel = quizRekomendasi?.cta_label ?? (quizPassed ? 'Buat Laporan Sekarang' : null);
+                            const ctaUrl = quizRekomendasi?.cta_url ?? (quizPassed ? '/report' : null);
+                            return ctaLabel && ctaUrl ? (
+                              <Link href={ctaUrl} className="btn-pill-primary" style={{ fontSize: '0.85rem' }}>
+                                {ctaLabel}
+                              </Link>
+                            ) : null;
+                          })()}
+                          <button
+                            className="btn-pill-ghost"
+                            onClick={resetQuiz}
+                            style={{ fontSize: '0.85rem', background: 'transparent', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }}
+                          >
                             Ulangi Kuis
                           </button>
                         </div>
-                      )}
+                      </div>
                     </div>
                   )}
                 </ScrollReveal>

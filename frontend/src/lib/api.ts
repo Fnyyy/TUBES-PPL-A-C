@@ -110,6 +110,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getPublicRekomendasi: (hasil?: string) =>
+    request<{ data: RekomendasiKuis | null }>('/rekomendasi-kuis', {
+      ...(hasil ? { params: { hasil } } : {}),
+      cache: 'no-store',
+    }),
 
   // Pengumuman publik & mitra (PBI 19)
   getActiveAnnouncements: () => request<{ data: Announcement[] }>('/announcements/active'),
@@ -155,6 +160,22 @@ export const api = {
       method: 'DELETE',
       params: { before },
     }),
+
+  // Admin: Pesan Rekomendasi Hasil Kuis (PBI 15)
+  getAdminRekomendasi: () =>
+    request<{ data: RekomendasiKuis[] }>('/admin/rekomendasi-kuis', { cache: 'no-store' }),
+  createRekomendasi: (data: RekomendasiKuisInput) =>
+    request<{ message: string; data: RekomendasiKuis }>('/admin/rekomendasi-kuis', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateRekomendasi: (id: number, data: Partial<RekomendasiKuisInput>) =>
+    request<{ message: string; data: RekomendasiKuis }>(`/admin/rekomendasi-kuis/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteRekomendasi: (id: number) =>
+    request<{ message: string }>(`/admin/rekomendasi-kuis/${id}`, { method: 'DELETE' }),
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: DashboardReportFilters) =>
@@ -563,36 +584,30 @@ export type HasilKuisStatistik = {
   data: HasilKuis[];
 };
 
-// [PBI-16 CREATE] Tipe opsi mood dari DB
-export type MoodOption = {
+export const KATEGORI_HASIL_OPTIONS = [
+  'Indikasi Kuat Perundungan',
+  'Kemungkinan Konflik Interpersonal',
+] as const;
+
+export type RekomendasiKuis = {
   id: number;
-  label: string;
-  emoji: string;
-  color: string;
-  is_active?: boolean;
-  sort_order?: number;
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
+  created_at?: string;
+  updated_at?: string;
 };
 
-// [PBI-16 READ] Tipe statistik agregat mood
-export type MoodStatItem = {
-  id: number;
-  label: string;
-  emoji: string;
-  color: string;
-  total: number;
-};
-
-export type MoodTrendItem = {
-  date: string;
-  label: string;
-  color: string;
-  total: number;
-};
-
-export type MoodStatsResponse = {
-  summary: MoodStatItem[];
-  trend: MoodTrendItem[];
-  total: number;
+export type RekomendasiKuisInput = {
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
 };
 
 export function extractApiError(err: unknown): string {
