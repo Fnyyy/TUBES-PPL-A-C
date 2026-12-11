@@ -215,7 +215,7 @@ export const api = {
     }),
 
   // Staff Testimonials (PBI 20)
-  getStaffTestimonials: (params?: { search?: string }) =>
+  getStaffTestimonials: (params?: { search?: string; trash?: number }) =>
     request<{ data: Testimonial[] }>('/staff/testimonials', { params, cache: 'no-store' }),
   createTestimonial: (payload: TestimonialPayload) =>
     request<{ message: string; data: Testimonial }>('/staff/testimonials', {
@@ -230,6 +230,10 @@ export const api = {
   deleteTestimonial: (id: number) =>
     request<{ message: string }>(`/staff/testimonials/${id}`, {
       method: 'DELETE',
+    }),
+  restoreTestimonial: (id: number) =>
+    request<{ message: string; data: Testimonial }>(`/staff/testimonials/${id}/restore`, {
+      method: 'POST',
     }),
 
   // ==========================================
@@ -530,7 +534,7 @@ export type AnnouncementPayload = {
   is_active?: boolean;
 };
 
-export type TestimonialStatus = 'published' | 'scheduled';
+export type TestimonialStatus = 'published' | 'scheduled' | 'draft';
 
 export type Testimonial = {
   id: number;
@@ -538,6 +542,8 @@ export type Testimonial = {
   content: string;
   published_at: string;
   status?: TestimonialStatus;
+  featured: boolean;
+  deleted_at?: string | null;
   author?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -547,6 +553,8 @@ export type TestimonialPayload = {
   author_alias: string;
   content: string;
   published_at: string;
+  featured?: boolean;
+  is_draft?: boolean;
 };
 
 export type SoalKuisInput = {

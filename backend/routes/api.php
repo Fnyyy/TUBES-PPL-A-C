@@ -68,6 +68,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->whereNumber('id');
     Route::delete('/staff/testimonials/{id}', [TestimonialController::class, 'destroy'])
         ->whereNumber('id');
+    Route::post('/staff/testimonials/{id}/restore', [TestimonialController::class, 'restore'])
+        ->whereNumber('id');
 
     // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik Agregat
     Route::get('/admin/mood-options', [MoodController::class, 'index']);

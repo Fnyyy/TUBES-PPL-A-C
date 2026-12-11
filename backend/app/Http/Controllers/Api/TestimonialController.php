@@ -12,6 +12,7 @@ class TestimonialController extends Controller
     public function publicIndex(): JsonResponse
     {
         $testimonials = Testimonial::published()
+            ->orderByDesc('featured')
             ->orderByDesc('published_at')
             ->orderByDesc('created_at')
             ->get()
@@ -24,9 +25,18 @@ class TestimonialController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Testimonial::with('user:id,name')
-            ->orderByDesc('published_at')
-            ->orderByDesc('created_at');
+        $query = $request->boolean('trash')
+            ? Testimonial::onlyTrashed()
+            : Testimonial::query();
+
+        if ($request->boolean('trash')) {
+            $query->with('user:id,name')->orderByDesc('deleted_at');
+        } else {
+            $query->with('user:id,name')
+                ->orderByDesc('featured')
+                ->orderByDesc('published_at')
+                ->orderByDesc('created_at');
+        }
 
         if ($search = trim((string) $request->query('search', ''))) {
             $term = '%' . mb_strtolower($search) . '%';
@@ -51,6 +61,8 @@ class TestimonialController extends Controller
             'author_alias' => 'required|string|min:2|max:100',
             'content'      => 'required|string|min:10|max:2000',
             'published_at' => 'required|date',
+            'featured'     => 'sometimes|boolean',
+            'is_draft'     => 'sometimes|boolean',
         ], [
             'author_alias.required' => 'Identitas samaran wajib diisi.',
             'author_alias.min'      => 'Identitas samaran minimal 2 karakter.',
@@ -67,6 +79,8 @@ class TestimonialController extends Controller
             'author_alias' => trim($validated['author_alias']),
             'content'      => trim($validated['content']),
             'published_at' => $validated['published_at'],
+            'featured'     => $validated['featured'] ?? false,
+            'is_draft'     => $validated['is_draft'] ?? false,
         ]);
 
         $testimonial->load('user:id,name');
@@ -91,6 +105,8 @@ class TestimonialController extends Controller
             'author_alias' => 'sometimes|required|string|min:2|max:100',
             'content'      => 'sometimes|required|string|min:10|max:2000',
             'published_at' => 'sometimes|required|date',
+            'featured'     => 'sometimes|boolean',
+            'is_draft'     => 'sometimes|boolean',
         ], [
             'author_alias.required' => 'Identitas samaran wajib diisi.',
             'author_alias.min'      => 'Identitas samaran minimal 2 karakter.',
@@ -131,7 +147,26 @@ class TestimonialController extends Controller
         $testimonial->delete();
 
         return response()->json([
-            'message' => 'Testimoni berhasil dihapus.',
+            'message' => 'Testimoni dipindahkan ke sampah.',
+        ]);
+    }
+
+    public function restore(int $id): JsonResponse
+    {
+        $testimonial = Testimonial::onlyTrashed()->find($id);
+
+        if (!$testimonial) {
+            return response()->json([
+                'message' => 'Testimoni di sampah tidak ditemukan.',
+            ], 404);
+        }
+
+        $testimonial->restore();
+        $testimonial->refresh()->load('user:id,name');
+
+        return response()->json([
+            'message' => 'Testimoni berhasil dipulihkan.',
+            'data' => $this->formatStaffTestimonial($testimonial),
         ]);
     }
 
@@ -142,6 +177,7 @@ class TestimonialController extends Controller
             'author_alias' => $testimonial->author_alias,
             'content'      => $testimonial->content,
             'published_at' => $testimonial->published_at->format('Y-m-d'),
+            'featured'     => $testimonial->featured,
             'created_at'   => $testimonial->created_at?->toISOString(),
             'updated_at'   => $testimonial->updated_at?->toISOString(),
         ];
@@ -155,6 +191,8 @@ class TestimonialController extends Controller
             'content'      => $testimonial->content,
             'published_at' => $testimonial->published_at->format('Y-m-d'),
             'status'       => $testimonial->computed_status,
+            'featured'     => $testimonial->featured,
+            'deleted_at'   => $testimonial->deleted_at?->toISOString(),
             'author'       => $testimonial->user?->name,
             'created_at'   => $testimonial->created_at?->toISOString(),
             'updated_at'   => $testimonial->updated_at?->toISOString(),
