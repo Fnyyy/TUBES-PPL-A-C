@@ -12,7 +12,6 @@ import {
   UsersIcon,
   AlertTriangleIcon,
   PhoneIcon,
-  ActivityIcon,
 } from '@/components/Icons';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
 import ShinyText from '@/components/reactbits/ShinyText';
@@ -139,6 +138,7 @@ export default function HomePage() {
   const [quizStep, setQuizStep] = useState(1);
   const [quizScore, setQuizScore] = useState(0);
   const [quizAnswers, setQuizAnswers] = useState<{ id_soal: number; pilihan: 'a' | 'b' }[]>([]);
+  const [quizRekomendasi, setQuizRekomendasi] = useState<RekomendasiKuis | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -178,6 +178,9 @@ export default function HomePage() {
     setQuizStep((prev) => prev + 1);
 
     if (isLast) {
+      const passed = maxQuizScore > 0 && nextScore >= Math.ceil(maxQuizScore / 2);
+      const hasilKategori = passed ? KATEGORI_HASIL_OPTIONS[0] : KATEGORI_HASIL_OPTIONS[1];
+
       const payload =
         nextAnswers.length > 0
           ? { answers: nextAnswers }
@@ -185,6 +188,15 @@ export default function HomePage() {
       api.submitQuiz(payload).catch(() => {
         // Pencatatan hasil bersifat non-blocking agar UX siswa tetap lancar.
       });
+
+      api
+        .getPublicRekomendasi(hasilKategori)
+        .then((res) => {
+          setQuizRekomendasi(res.data || null);
+        })
+        .catch(() => {
+          setQuizRekomendasi(null);
+        });
     }
   };
 
@@ -192,6 +204,7 @@ export default function HomePage() {
     setQuizStep(1);
     setQuizScore(0);
     setQuizAnswers([]);
+    setQuizRekomendasi(null);
   };
 
   const categories = [

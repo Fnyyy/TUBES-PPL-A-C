@@ -20,6 +20,18 @@ import {
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
 
+const EMERGENCY_OVERDUE_MS = 24 * 60 * 60 * 1000;
+
+// PBI-01: laporan Parah yang belum selesai ditangani (Pending/Investigating)
+const isEmergency = (r: DashboardReport) =>
+  r.severity === 'Parah' && (r.status === 'Pending' || r.status === 'Investigating');
+
+// PBI-01: darurat yang masih Pending lebih dari 24 jam sejak dibuat
+const isEmergencyOverdue = (r: DashboardReport) =>
+  r.severity === 'Parah' &&
+  r.status === 'Pending' &&
+  Date.now() - new Date(r.created_at).getTime() > EMERGENCY_OVERDUE_MS;
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -176,7 +188,15 @@ export default function DashboardPage() {
     sourceFilter = filterSource,
     severityFilter = filterSeverity,
     page = 1, // setiap perubahan filter/pencarian kembali ke halaman 1
+    sort = sortOrder,
+    fromDate = dateFrom,
+    toDate = dateTo,
   ) => {
+    if (fromDate && toDate && toDate < fromDate) {
+      setDateRangeError('Tanggal akhir tidak boleh sebelum tanggal mulai.');
+      return;
+    }
+    setDateRangeError(null);
     setLoading(true);
     try {
       const params: DashboardReportFilters = {};
@@ -186,6 +206,7 @@ export default function DashboardPage() {
       if (sourceFilter !== "all") params.source = sourceFilter;
       if (severityFilter !== "all") params.severity = severityFilter;
       if (page > 1) params.page = page;
+      if (sort !== 'latest') params.sort = sort;
       const res = await api.getDashboardReports(params);
       setReports(res.data || []);
       setReportPage(res.current_page || 1);
@@ -200,6 +221,39 @@ export default function DashboardPage() {
       setReportMeta({ currentPage: 1, lastPage: 1, total: 0 });
     } finally {
       setLoading(false);
+    }
+  };
+
+  // PBI-01: ekspor CSV mengikuti filter aktif (tanpa halaman)
+  const handleExportCsv = async () => {
+    if (dateFrom && dateTo && dateTo < dateFrom) {
+      setExportError('Rentang tanggal tidak valid.');
+      return;
+    }
+    setExporting(true);
+    setExportError(null);
+    try {
+      const params: Omit<DashboardReportFilters, 'page'> = {};
+      if (filterStatus !== 'all') params.status = filterStatus;
+      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (filterSource !== 'all') params.source = filterSource;
+      if (filterSeverity !== 'all') params.severity = filterSeverity;
+      if (dateFrom) params.date_from = dateFrom;
+      if (dateTo) params.date_to = dateTo;
+      if (sortOrder !== 'latest') params.sort = sortOrder;
+      const blob = await api.exportReportsCsv(params);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `laporan-youthheal-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Gagal mengekspor laporan. Coba lagi.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -439,6 +493,14 @@ export default function DashboardPage() {
             Statistik Kuis
           </Link>
           <Link
+            href="/dashboard/rekomendasi-kuis"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            <MessageSquareIcon size={15} />
+            Pesan Rekomendasi
+          </Link>
+          <Link
             href="/dashboard/soal-kuis"
             className="btn btn-secondary"
             style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
@@ -475,6 +537,13 @@ export default function DashboardPage() {
             style={{ fontSize: "0.825rem", padding: "0.5rem 0.9rem" }}
           >
             Manajemen Akun
+          </Link>
+          <Link
+            href="/dashboard/institutions"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem' }}
+          >
+            Institusi Mitra
           </Link>
           <Link
             href="/dashboard/roles"
