@@ -167,4 +167,96 @@ class ReportDashboardTest extends TestCase
         $this->getJson('/api/dashboard/reports?page=0')->assertUnprocessable();
         $this->getJson('/api/dashboard/reports?page=abc')->assertUnprocessable();
     }
+
+    public function test_priority_sort_orders_by_severity_then_unanswered_then_latest(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        $ringan = $this->makeReport(['severity' => 'Ringan', 'status' => 'Pending']);
+        $tanpa = $this->makeReport(['severity' => null, 'status' => 'Pending']);
+        $parahDitanggapi = $this->makeReport(['severity' => 'Parah', 'status' => 'Ditanggapi']);
+        $parahPendingLama = $this->makeReport(['severity' => 'Parah', 'status' => 'Pending']);
+        $parahPendingBaru = $this->makeReport(['severity' => 'Parah', 'status' => 'Pending']);
+        $sedang = $this->makeReport(['severity' => 'Sedang', 'status' => 'Investigating']);
+
+        $parahPendingLama->forceFill(['created_at' => now()->subDays(2)])->save();
+        $parahDitanggapi->forceFill(['created_at' => now()->addMinute()])->save();
+
+        $ids = collect($this->getJson('/api/dashboard/reports?sort=priority')->assertOk()->json('data'))->pluck('id')->all();
+
+        $this->assertSame([
+            $parahPendingBaru->id,
+            $parahPendingLama->id,
+            $parahDitanggapi->id,
+            $sedang->id,
+            $ringan->id,
+            $tanpa->id,
+        ], $ids);
+    }
+
+    public function test_default_sort_is_latest_first(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+        $parahLama = $this->makeReport(['severity' => 'Parah']);
+        $ringanBaru = $this->makeReport(['severity' => 'Ringan']);
+        $parahLama->forceFill(['created_at' => now()->subDay()])->save();
+
+        foreach (['/api/dashboard/reports', '/api/dashboard/reports?sort=latest'] as $url) {
+            $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $ringanBaru->id);
+        }
+    }
+
+    public function test_priority_sort_respects_filters_and_role_scope(): void
+    {
+        $school = $this->makeInstitution();
+        Sanctum::actingAs($this->makeUserWithRole('public_counselor'));
+        $this->makeReport(['source' => 'school', 'institution_id' => $school->id, 'severity' => 'Parah']);
+        $publik = $this->makeReport(['source' => 'public', 'severity' => 'Ringan']);
+
+        $this->getJson('/api/dashboard/reports?sort=priority')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $publik->id);
+    }
+
+    public function test_invalid_sort_value_is_rejected(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+
+        $this->getJson('/api/dashboard/reports?sort=oldest')->assertUnprocessable();
+    }
+
+    public function test_filter_by_date_range_is_inclusive_and_respects_role_scope(): void
+    {
+        $school = $this->makeInstitution();
+        Sanctum::actingAs($this->makeUserWithRole('public_counselor'));
+
+        $before = $this->makeReport(['source' => 'public']);
+        $startDay = $this->makeReport(['source' => 'public']);
+        $endDayLate = $this->makeReport(['source' => 'public']);
+        $after = $this->makeReport(['source' => 'public']);
+        $schoolInRange = $this->makeReport(['source' => 'school', 'institution_id' => $school->id]);
+
+        $before->forceFill(['created_at' => '2026-11-30 23:59:59'])->save();
+        $startDay->forceFill(['created_at' => '2026-12-01 00:00:00'])->save();
+        $endDayLate->forceFill(['created_at' => '2026-12-05 23:45:00'])->save();
+        $after->forceFill(['created_at' => '2026-12-06 00:00:01'])->save();
+        $schoolInRange->forceFill(['created_at' => '2026-12-03 12:00:00'])->save();
+
+        $ids = collect(
+            $this->getJson('/api/dashboard/reports?date_from=2026-12-01&date_to=2026-12-05')
+                ->assertOk()
+                ->json('data')
+        )->pluck('id')->all();
+
+        $this->assertSame([$endDayLate->id, $startDay->id], $ids);
+    }
+
+    public function test_invalid_date_range_is_rejected(): void
+    {
+        Sanctum::actingAs($this->makeUserWithRole('super_admin'));
+
+        $this->getJson('/api/dashboard/reports?date_from=12-01-2026')->assertUnprocessable();
+        $this->getJson('/api/dashboard/reports?date_to=bukan-tanggal')->assertUnprocessable();
+        $this->getJson('/api/dashboard/reports?date_from=2026-12-10&date_to=2026-12-05')->assertUnprocessable();
+    }
 }
