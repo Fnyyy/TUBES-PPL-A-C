@@ -44,6 +44,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getPublicRekomendasi: (hasil?: string) =>
+    request<{ data: RekomendasiKuis | null }>('/rekomendasi-kuis', {
+      ...(hasil ? { params: { hasil } } : {}),
+      cache: 'no-store',
+    }),
 
   // Auth
   login: (email: string, password: string) =>
@@ -86,6 +91,22 @@ export const api = {
       method: 'DELETE',
       params: { before },
     }),
+
+  // Admin: Pesan Rekomendasi Hasil Kuis (PBI 15)
+  getAdminRekomendasi: () =>
+    request<{ data: RekomendasiKuis[] }>('/admin/rekomendasi-kuis', { cache: 'no-store' }),
+  createRekomendasi: (data: RekomendasiKuisInput) =>
+    request<{ message: string; data: RekomendasiKuis }>('/admin/rekomendasi-kuis', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateRekomendasi: (id: number, data: Partial<RekomendasiKuisInput>) =>
+    request<{ message: string; data: RekomendasiKuis }>(`/admin/rekomendasi-kuis/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteRekomendasi: (id: number) =>
+    request<{ message: string }>(`/admin/rekomendasi-kuis/${id}`, { method: 'DELETE' }),
 
   // Dashboard (Staff BK)
   getDashboardReports: (params?: { status?: string; search?: string }) =>
@@ -192,6 +213,32 @@ export type HasilKuisStatistik = {
   total: number;
   breakdown: HasilKuisBreakdown[];
   data: HasilKuis[];
+};
+
+export const KATEGORI_HASIL_OPTIONS = [
+  'Indikasi Kuat Perundungan',
+  'Kemungkinan Konflik Interpersonal',
+] as const;
+
+export type RekomendasiKuis = {
+  id: number;
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type RekomendasiKuisInput = {
+  hasil: string;
+  judul: string | null;
+  pesan: string;
+  cta_label: string | null;
+  cta_url: string | null;
+  status: 'aktif' | 'nonaktif';
 };
 
 export function extractApiError(err: unknown): string {
