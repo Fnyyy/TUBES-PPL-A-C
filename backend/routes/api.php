@@ -13,10 +13,12 @@ use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\SeverityLevelController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
 Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
 Route::post('/reports', [ReportController::class, 'store']);
 Route::get('/reports/track/{code}', [ReportController::class, 'track']);
@@ -123,4 +125,9 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+
+    // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
+    Route::apiResource('categories', CategoryController::class);
+    Route::apiResource('severity-levels', SeverityLevelController::class);
+    Route::apiResource('emergency-contacts', EmergencyContactController::class);
 });
