@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\InstitutionController;
 use App\Http\Controllers\Api\MoodController; // [PBI-16 CREATE]
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\FaqController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -26,6 +27,7 @@ Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
+Route::get('/faqs', [FaqController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
@@ -111,4 +113,13 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+});
+
+// Admin FAQ Management
+Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+    Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs', [FaqController::class, 'store']);
+    Route::get('/faqs/{faq}', [FaqController::class, 'show']);
+    Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+    Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
 });
