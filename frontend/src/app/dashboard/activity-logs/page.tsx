@@ -15,6 +15,15 @@ const ACTIONS = [
   { value: 'account_deactivated', label: 'Akun dinonaktifkan' },
   { value: 'availability_updated', label: 'Jadwal diperbarui' },
   { value: 'role_permissions_updated', label: 'Hak akses diubah' },
+  // Tindak lanjut laporan (PBI-03)
+  { value: 'report_status_updated', label: 'Status laporan diubah' },
+  { value: 'report_responded', label: 'Tanggapan ke pelapor' },
+  { value: 'report_internal_memo_added', label: 'Memo internal laporan' },
+  { value: 'reports_exported', label: 'Ekspor laporan CSV' },
+  // Institusi mitra
+  { value: 'institution_created', label: 'Institusi ditambahkan' },
+  { value: 'institution_updated', label: 'Institusi diperbarui' },
+  { value: 'institution_deactivated', label: 'Institusi dinonaktifkan' },
 ];
 
 const INFO: Record<string, {
@@ -30,6 +39,15 @@ const INFO: Record<string, {
   account_deactivated: { label: 'Akun dinonaktifkan', icon: '−', color: '#dc2626', bg: '#fee2e2' },
   availability_updated: { label: 'Jadwal diperbarui', icon: '◷', color: '#7c3aed', bg: '#ede9fe' },
   role_permissions_updated: { label: 'Hak akses diubah', icon: '◇', color: '#9333ea', bg: '#f3e8ff' },
+  // Tindak lanjut laporan (PBI-03)
+  report_status_updated: { label: 'Status laporan diubah', icon: '⇄', color: '#0284c7', bg: '#e0f2fe' },
+  report_responded: { label: 'Tanggapan ke pelapor', icon: '✉', color: '#2563eb', bg: '#dbeafe' },
+  report_internal_memo_added: { label: 'Memo internal laporan', icon: '✎', color: '#b45309', bg: '#fef3c7' },
+  reports_exported: { label: 'Ekspor laporan CSV', icon: '↓', color: '#0f766e', bg: '#ccfbf1' },
+  // Institusi mitra
+  institution_created: { label: 'Institusi ditambahkan', icon: '+', color: '#2563eb', bg: '#dbeafe' },
+  institution_updated: { label: 'Institusi diperbarui', icon: '✎', color: '#d97706', bg: '#fef3c7' },
+  institution_deactivated: { label: 'Institusi dinonaktifkan', icon: '−', color: '#dc2626', bg: '#fee2e2' },
 };
 
 function getInfo(action: string) {

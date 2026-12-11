@@ -4,7 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\Announcement;
 use App\Models\Category;
-use App\Models\MoodOption; // [PBI-16 CREATE]
+use App\Models\HasilKuis;
+use App\Models\RekomendasiKuis;
 use App\Models\SoalKuis;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -121,18 +122,31 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // [PBI-16 CREATE] Seed opsi mood default
-        $moods = [
-            ['label' => 'Sedih',   'emoji' => '😢', 'color' => '#3b82f6', 'sort_order' => 1],
-            ['label' => 'Cemas',   'emoji' => '😰', 'color' => '#f59e0b', 'sort_order' => 2],
-            ['label' => 'Marah',   'emoji' => '😡', 'color' => '#ef4444', 'sort_order' => 3],
-            ['label' => 'Baik',    'emoji' => '😊', 'color' => '#10b981', 'sort_order' => 4],
+        // Pesan rekomendasi hasil kuis default (PBI 15)
+        $rekomendasiList = [
+            [
+                'hasil'     => HasilKuis::KATEGORI_INDIKASI,
+                'judul'     => '⚠ Indikasi Kuat Perundungan',
+                'pesan'     => 'Pola kejadian menunjukkan tanda perundungan terstruktur. Kamu berhak merasa aman di lingkungan sekolah.',
+                'cta_label' => 'Buat Laporan Sekarang',
+                'cta_url'   => '/report',
+                'status'    => 'aktif',
+            ],
+            [
+                'hasil'     => HasilKuis::KATEGORI_KONFLIK,
+                'judul'     => '✓ Kemungkinan Konflik Interpersonal',
+                'pesan'     => 'Situasi ini kemungkinan adalah kesalahpahaman biasa. Jika kamu tetap merasa terganggu, konsultasikan ke guru BK.',
+                'cta_label' => null,
+                'cta_url'   => null,
+                'status'    => 'aktif',
+            ],
         ];
 
-        foreach ($moods as $mood) {
-            MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
+        foreach ($rekomendasiList as $rek) {
+            RekomendasiKuis::firstOrCreate(
+                ['hasil' => $rek['hasil']],
+                $rek
+            );
         }
-
-        // PBI-07/08: role, permission, dan pemetaan akun (bk@sekolah.ac.id => Super Admin)
-        $this->call(AccessControlSeeder::class);    }
+    }
 }
