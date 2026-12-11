@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CounselorController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\EmergencyContactController;
+use App\Http\Controllers\Api\FaqController;
 use App\Http\Controllers\Api\HasilKuisController;
 use App\Http\Controllers\Api\RekomendasiKuisController;
 use App\Http\Controllers\Api\SoalKuisController;
@@ -108,20 +109,25 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::delete('/articles/{id}', [ArticleController::class, 'destroy']);
 });
 
-// Admin announcement management
+// Admin announcement & master data management [PBI-04, PBI-05, PBI-06]
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
     Route::get('/announcements', [AnnouncementController::class, 'index']);
     Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
 
-    // [PBI-04, PBI-05, PBI-06] Admin CRUD Routes
+    // PBI-04 (KAN-21): Kategori
     Route::apiResource('categories', CategoryController::class);
-    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']); // [PBI-04]
+    Route::patch('/categories/{category}/toggle-status', [CategoryController::class, 'toggleStatus']);
+
+    // PBI-05 (KAN-22): Tingkat Keparahan
     Route::apiResource('severity-levels', SeverityLevelController::class);
-    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']); // [PBI-05]
-    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']); // [PBI-05]
+    Route::patch('/severity-levels/{severityLevel}/toggle-status', [SeverityLevelController::class, 'toggleStatus']);
+    Route::post('/severity-levels/reorder', [SeverityLevelController::class, 'reorder']);
+
+    // PBI-06 (KAN-23): Kontak Darurat
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
+    Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
 });
 
 // Admin FAQ Management
