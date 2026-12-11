@@ -38,8 +38,9 @@ Dokumen ini menjelaskan alur, endpoint API, aturan akses, dan cara menguji modul
 
 | Method | Endpoint | Permission | Keterangan |
 |---|---|---|---|
-| `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity`. Urutan: `sort=latest` (default, terbaru dulu) atau `sort=priority` (lihat bawah). Nilai `sort` lain ditolak `422`. |
+| `GET` | `/api/dashboard/reports` | `reports.*.view` | Filter: `status`, `search` (kode/pelaku/kronologi/lokasi), `source`, `severity`, `date_from` & `date_to` (`YYYY-MM-DD`, inklusif, `date_to >= date_from`). Urutan: `sort=latest` (default, terbaru dulu) atau `sort=priority` (lihat bawah). Nilai filter/urutan tidak valid ditolak `422`. |
 | `GET` | `/api/dashboard/reports/summary` | `reports.*.view` | Ringkasan statistik (terbatas sesuai role): `total`, `by_status` (Pending/Investigating/Ditanggapi), `by_source` (public/school), `by_severity` (Ringan/Sedang/Parah), `last_7_days` (7 hari terakhir termasuk hari ini) |
+| `GET` | `/api/dashboard/reports/export` | `reports.*.view` | Ekspor CSV (lihat bawah). Menerima filter `status`, `search`, `source`, `severity`, `date_from`, `date_to`, `sort` yang sama dengan daftar laporan; filter tidak valid ditolak `422`. |
 | `GET` | `/api/reports/{id}` | `reports.*.view` | Detail + seluruh riwayat tanggapan (termasuk memo internal) |
 | `GET` | `/api/reports/{id}/evidence` | `reports.*.view` | File bukti (inline, `Cache-Control: no-store`) |
 | `PUT` | `/api/reports/{id}/status` | `reports.*.manage` | `status`: `Pending` / `Investigating` / `Ditanggapi` |
@@ -72,6 +73,17 @@ Halaman frontend untuk endpoint `/api/v1/institutions`, dibuka lewat tautan **In
 - Tanpa token, atau token ditolak (`401`), pengguna dialihkan ke `/login`. Respons `403` menampilkan pesan bahwa fitur hanya untuk Super Admin.
 - Fungsi klien di `frontend/src/lib/api.ts`: `getManagedInstitutions`, `createInstitution`, `updateInstitution`, `deactivateInstitution`; tipe `ManagedInstitution`, `InstitutionPayload`, `InstitutionType`.
 
+### Ekspor laporan ke CSV
+
+`GET /api/dashboard/reports/export` mengunduh laporan yang dapat diakses role pengguna (logika `accessibleReports()` dan filter yang sama dengan daftar, lewat method privat `filteredReports()`), tanpa pagination.
+
+- Respons `streamDownload` bertipe `text/csv; charset=UTF-8`, diawali **BOM UTF-8** agar terbaca benar di Excel, dengan nama file `laporan-youthheal-YYYYMMDD-HHMMSS.csv`.
+- Kolom: Kode Tiket, Kanal, Institusi, Kategori, Urgensi, Status, Tanggal Kejadian, Lokasi, Tanggal Lapor, Jumlah Tanggapan.
+- **Tidak disertakan** demi privasi pelapor: kronologi, nama pelaku, path bukti, dan isi tanggapan/memo internal (hanya jumlah tanggapan).
+- Sel teks yang diawali `=`, `+`, `-`, `@` diberi awalan `'` untuk mencegah injeksi formula spreadsheet.
+- Dicatat ke log aktivitas sebagai `reports_exported`, memuat filter yang dipakai dan jumlah baris (bukan isi laporan).
+- Frontend: tombol **Ekspor CSV** di `/dashboard` mengunduh lewat `fetch` dengan Bearer token (`api.exportReportsCsv`), hasilnya diubah menjadi blob dengan nama file `laporan-youthheal-YYYY-MM-DD.csv`, mengikuti filter, pencarian, dan urutan yang sedang aktif. Label aksi ditampilkan di `/dashboard/activity-logs`.
+
 #### Prioritas laporan darurat (`sort=priority`)
 
 Urutan: urgensi **Parah > Sedang > Ringan > tanpa urgensi**, lalu laporan **Pending** lebih dulu daripada yang sudah ditangani, lalu yang terbaru. Memakai `CASE` standar SQL sehingga jalan di SQLite dan PostgreSQL. Filter, pagination, dan batas akses role tetap berlaku.
@@ -86,7 +98,7 @@ Laporan di luar cakupan role selalu mengembalikan `404`, sehingga keberadaannya 
 ## Privasi
 
 - File bukti disimpan di disk `local` (privat), bukan `public`, dan hanya bisa diambil lewat endpoint terautentikasi.
-- Log aktivitas (`report_status_updated`, `report_responded`, `report_internal_memo_added`) tidak menyimpan isi pesan tanggapan.
+- Log aktivitas (`report_status_updated`, `report_responded`, `report_internal_memo_added`, `reports_exported`) tidak menyimpan isi pesan tanggapan.
 
 ## Pengujian
 
@@ -100,8 +112,9 @@ Test memakai SQLite in-memory (lihat `backend/phpunit.xml`), sehingga database l
 | File | Cakupan |
 |---|---|
 | `tests/Feature/ReportSubmissionTest.php` | Pengiriman laporan, validasi, afiliasi sekolah, daftar institusi |
-| `tests/Feature/ReportDashboardTest.php` | Filter, pagination, urutan prioritas darurat (`sort`), dan isolasi akses per role |
+| `tests/Feature/ReportDashboardTest.php` | Filter (status, pencarian, kanal, urgensi, rentang tanggal `date_from`/`date_to`), pagination, urutan prioritas darurat (`sort`), dan isolasi akses per role |
 | `tests/Feature/ReportSummaryTest.php` | Ringkasan statistik dashboard dan isolasi per role |
 | `tests/Feature/ReportEvidenceTest.php` | Upload bukti, tipe/ukuran, akses aman |
 | `tests/Feature/ReportFollowUpTest.php` | Status, tanggapan, memo internal, lacak tiket |
+| `tests/Feature/ReportExportTest.php` | Ekspor CSV: header/BOM, isolasi role, filter dan sort, kolom sensitif tidak bocor, proteksi formula, log `reports_exported` |
 | `tests/Feature/InstitutionManagementTest.php` | CRUD institusi, validasi kode unik/tipe, `403` tanpa permission, nonaktif soft, dan hilang dari daftar publik |
