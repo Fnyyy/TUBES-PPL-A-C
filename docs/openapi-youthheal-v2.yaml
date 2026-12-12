@@ -1,0 +1,2233 @@
+openapi: 3.0.3
+info:
+  title: YouthHeal Anti-Bullying & Student Counseling Platform API
+  version: 2.0.0
+  description: |
+    Spesifikasi REST API resmi untuk platform **YouthHeal** (Sprint 1 & Sprint 2).
+    Arsitektur decoupled berbasis **Laravel 11 (Sanctum Bearer Token & RBAC)** di sisi backend
+    dan **Next.js 15 (App Router + TypeScript)** di sisi frontend.
+    
+    Prinsip privasi & keamanan utama:
+    - Pelaporan perundungan dan pelacakan tiket berjalan **100% anonim** tanpa sesi login.
+    - Lampiran bukti disimpan pada **private local storage** dan hanya dapat diakses melalui
+      endpoint terautentikasi sesuai cakupan role (`public_counselor`, `school_admin`, `super_admin`).
+    - Memo rujukan internal (`is_internal = true`) disembunyikan secara ketat dari endpoint publik.
+    - Seluruh aksi sensitif dicatat ke `activity_logs` tanpa merekam isi pesan konseling rahasia.
+  contact:
+    name: Tim Pengembang PPL Kelompok A-C YouthHeal
+servers:
+  - url: http://127.0.0.1:8000
+    description: Server Pengembangan Lokal (Laravel Artisan)
+tags:
+  - name: "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+    description: "Pengiriman laporan perundungan 100% anonim (publik atau afiliasi sekolah mitra) dan pelacakan status berbasis kode tiket 6 karakter."
+  - name: "Lampiran Bukti Privat & Tindak Lanjut Konselor (PBI-02, PBI-03)"
+    description: "Akses terautentikasi ke berkas bukti di storage privat, pembaruan status penanganan, tanggapan pelapor, dan memo rujukan internal konselor."
+  - name: "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+    description: "Pengelolaan master data kategori perundungan, tingkat keparahan (severity levels), dan direktori hotline tanggap darurat nasional."
+  - name: "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+    description: "Autentikasi token Sanctum, pengelolaan akun konselor publik & staf sekolah mitra, institusi mitra, matriks hak akses role, dan log audit."
+  - name: "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+    description: "Publikasi artikel edukasi anti-perundungan, pengelolaan tag materi, dan basis pengetahuan FAQ."
+  - name: "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+    description: "Instrumen refleksi deteksi dini perundungan, analitik hasil kuis siswa, kebijakan retensi data, dan pesan rekomendasi tindak lanjut."
+  - name: "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+    description: "Pencatatan refleksi emosi harian siswa (mood tracker) beserta tren agregat, serta rekam hasil sesi konseling bersifat append-only."
+  - name: "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+    description: "Spanduk pengumuman publik/kampanye mitra, kisah keberhasilan pemulihan penyintas (termasuk penjadwalan tayang), dan program duta sebaya."
+paths:
+  /api/reports:
+    post:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Kirim laporan perundungan anonim baru"
+      description: "Kirim laporan perundungan anonim baru. Batas laju (rate limit): 20 permintaan / menit per IP."
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                category_id:
+                  type: "integer"
+                  example: 1
+                  description: "ID kategori perundungan yang berstatus aktif"
+                institution_id:
+                  type: "integer"
+                  nullable: true
+                  example: 2
+                  description: "ID institusi sekolah/kampus mitra (opsional untuk laporan publik)"
+                severity:
+                  type: "string"
+                  enum: ["Ringan", "Sedang", "Parah"]
+                  example: "Parah"
+                description:
+                  type: "string"
+                  minLength: 30
+                  example: "Kronologi lengkap kejadian perundungan di lorong lantai dua setelah jam istirahat."
+                perpetrator:
+                  type: "string"
+                  nullable: true
+                  example: "Inisial R (Kelas XI)"
+                incident_date:
+                  type: "string"
+                  format: "date"
+                  nullable: true
+                  example: "2026-11-28"
+                incident_location:
+                  type: "string"
+                  nullable: true
+                  example: "Area kantin belakang gedung B"
+                evidence:
+                  type: "string"
+                  format: "binary"
+                  nullable: true
+                  description: "Lampiran bukti JPG/PNG/WebP/PDF maks. 5 MB (disimpan di storage privat)"
+      responses:
+        "201":
+          description: "Laporan berhasil tercatat dan menghasilkan kode tiket unik 6 karakter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/reports/track/{code}:
+    get:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Lacak status penanganan laporan dengan kode tiket 6 karakter"
+      description: "Lacak status penanganan laporan dengan kode tiket 6 karakter. Batas laju (rate limit): 30 permintaan / menit per IP."
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: "string"
+            minLength: 6
+            maxLength: 6
+          example: "YH9K4P"
+      responses:
+        "200":
+          description: "Detail status laporan, pihak penangan, dan riwayat tanggapan publik konselor (tanpa memo internal)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/institutions:
+    get:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Daftar institusi sekolah/kampus mitra aktif untuk formulir laporan"
+      description: "Daftar institusi sekolah/kampus mitra aktif untuk formulir laporan."
+      security: []
+      responses:
+        "200":
+          description: "Daftar ringkas institusi mitra aktif (id, name, code, institution_type)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/dashboard/reports:
+    get:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Daftar laporan terpaginasi pada dashboard konselor dengan isolasi role"
+      description: "Daftar laporan terpaginasi pada dashboard konselor dengan isolasi role. Membutuhkan hak akses: `reports.public.view atau reports.school.view`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: "string"
+            enum: ["Pending", "Investigating", "Ditanggapi"]
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: "string"
+            enum: ["public", "school"]
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: "string"
+            enum: ["Ringan", "Sedang", "Parah"]
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: "string"
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: "string"
+            enum: ["latest", "priority"]
+        - name: date_from
+          in: query
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: date_to
+          in: query
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Objek paginasi daftar laporan sesuai cakupan wewenang role konselor"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/dashboard/reports/summary:
+    get:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Ringkasan statistik laporan (total, per status, kanal, urgensi, 7 hari terakhir)"
+      description: "Ringkasan statistik laporan (total, per status, kanal, urgensi, 7 hari terakhir). Membutuhkan hak akses: `reports.public.view atau reports.school.view`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Statistik agregat laporan terbatas sesuai cakupan akses pengguna"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/dashboard/reports/export:
+    get:
+      tags:
+        - "Pelaporan Anonim & Lacak Tiket (PBI-01)"
+      summary: "Ekspor laporan terfilter ke berkas CSV tanpa kolom sensitif internal"
+      description: "Ekspor laporan terfilter ke berkas CSV tanpa kolom sensitif internal. Membutuhkan hak akses: `reports.public.view atau reports.school.view`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Aliran unduhan text/csv bertanggal dan pencatatan ke audit trail"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/reports/{report}:
+    get:
+      tags:
+        - "Lampiran Bukti Privat & Tindak Lanjut Konselor (PBI-02, PBI-03)"
+      summary: "Rincian lengkap laporan beserta seluruh tanggapan dan memo internal"
+      description: "Rincian lengkap laporan beserta seluruh tanggapan dan memo internal. Membutuhkan hak akses: `reports.public.view atau reports.school.view`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 12
+      responses:
+        "200":
+          description: "Objek laporan lengkap dengan relasi kategori, institusi, dan daftar tanggapan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/reports/{report}/evidence:
+    get:
+      tags:
+        - "Lampiran Bukti Privat & Tindak Lanjut Konselor (PBI-02, PBI-03)"
+      summary: "Unduh/tampilkan berkas bukti laporan secara aman dari disk privat"
+      description: "Unduh/tampilkan berkas bukti laporan secara aman dari disk privat. Membutuhkan hak akses: `reports.public.view atau reports.school.view`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 12
+      responses:
+        "200":
+          description: "Stream biner gambar/PDF dengan header Cache-Control no-store dan X-Content-Type-Options nosniff"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/reports/{report}/status:
+    put:
+      tags:
+        - "Lampiran Bukti Privat & Tindak Lanjut Konselor (PBI-02, PBI-03)"
+      summary: "Perbarui status penanganan kasus perundungan"
+      description: "Perbarui status penanganan kasus perundungan. Membutuhkan hak akses: `reports.public.manage atau reports.school.manage`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 12
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: "string"
+                  enum: ["Pending", "Investigating", "Ditanggapi"]
+                  example: "Investigating"
+      responses:
+        "200":
+          description: "Status laporan diperbarui dan tercatat ke riwayat aktivitas (audit trail)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/reports/{report}/respond:
+    post:
+      tags:
+        - "Lampiran Bukti Privat & Tindak Lanjut Konselor (PBI-02, PBI-03)"
+      summary: "Kirim balasan ke pelapor atau simpan memo rujukan internal konselor"
+      description: "Kirim balasan ke pelapor atau simpan memo rujukan internal konselor. Membutuhkan hak akses: `reports.public.manage atau reports.school.manage`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 12
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: "string"
+                  minLength: 5
+                  example: "Tim BK telah menjadwalkan sesi mediasi aman dan pemantauan kelas."
+                is_internal:
+                  type: "boolean"
+                  example: false
+                  description: "Jika true, disimpan sebagai memo internal dan tidak terlihat oleh pelapor"
+      responses:
+        "201":
+          description: "Catatan tersimpan; tanggapan publik otomatis memajukan status menjadi Ditanggapi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/categories:
+    get:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Daftar kategori perundungan aktif untuk publik"
+      description: "Daftar kategori perundungan aktif untuk publik."
+      security: []
+      responses:
+        "200":
+          description: "Daftar kategori aktif terurut"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/admin/categories:
+    get:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Daftar seluruh kategori perundungan untuk admin"
+      description: "Daftar seluruh kategori perundungan untuk admin. Membutuhkan hak akses: `admin / super_admin`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar seluruh kategori aktif maupun nonaktif"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Tambah kategori perundungan baru"
+      description: "Tambah kategori perundungan baru. Membutuhkan hak akses: `admin / super_admin`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "Perundungan Siber (Cyberbullying)"
+                description:
+                  type: "string"
+                  nullable: true
+                  example: "Intimidasi atau penyebaran konten merugikan melalui media digital."
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "201":
+          description: "Kategori baru berhasil dibuat beserta slug unik otomatis"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/categories/{category}/toggle-status:
+    patch:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Aktifkan atau nonaktifkan kategori perundungan"
+      description: "Aktifkan atau nonaktifkan kategori perundungan. Membutuhkan hak akses: `admin / super_admin`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "200":
+          description: "Status aktif kategori berhasil diperbarui"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/severity-levels:
+    get:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Daftar tingkat keparahan aktif untuk publik"
+      description: "Daftar tingkat keparahan aktif untuk publik."
+      security: []
+      responses:
+        "200":
+          description: "Daftar tingkat keparahan aktif berdasarkan level_order"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/admin/severity-levels:
+    post:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Tambah tingkat keparahan baru"
+      description: "Tambah tingkat keparahan baru. Membutuhkan hak akses: `admin / super_admin`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "Darurat / Kritis"
+                code:
+                  type: "string"
+                  example: "CRITICAL"
+                color:
+                  type: "string"
+                  example: "#DC2626"
+                sla_hours:
+                  type: "integer"
+                  example: 24
+                level_order:
+                  type: "integer"
+                  example: 3
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "201":
+          description: "Tingkat keparahan berhasil ditambahkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/emergency-contacts:
+    get:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Direktori kontak darurat krisis nasional untuk beranda publik"
+      description: "Direktori kontak darurat krisis nasional untuk beranda publik."
+      security: []
+      responses:
+        "200":
+          description: "Daftar layanan hotline darurat aktif"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/admin/emergency-contacts:
+    post:
+      tags:
+        - "Master Data Kategori, Keparahan & Kontak Darurat (PBI-04, PBI-05, PBI-06)"
+      summary: "Tambah kontak darurat nasional baru"
+      description: "Tambah kontak darurat nasional baru. Membutuhkan hak akses: `admin / super_admin`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "SAPA 129 KemenPPPA"
+                institution_name:
+                  type: "string"
+                  example: "Kementerian Pemberdayaan Perempuan dan Perlindungan Anak"
+                phone_number:
+                  type: "string"
+                  example: "129"
+                whatsapp_number:
+                  type: "string"
+                  nullable: true
+                  example: "08111129129"
+                operational_hours:
+                  type: "string"
+                  example: "24 Jam Setiap Hari"
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "201":
+          description: "Kontak darurat berhasil disimpan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/login:
+    post:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Autentikasi petugas konselor/admin dan penerbitan Bearer token Sanctum"
+      description: "Autentikasi petugas konselor/admin dan penerbitan Bearer token Sanctum."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                  example: "bk@sekolah.ac.id"
+                password:
+                  type: "string"
+                  format: "password"
+                  example: "password"
+      responses:
+        "200":
+          description: "Token akses Sanctum beserta profil pengguna dan daftar permission role"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/logout:
+    post:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Cabut token sesi aktif pengguna"
+      description: "Cabut token sesi aktif pengguna."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Token Sanctum aktif berhasil dicabut"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/counselors:
+    get:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Daftar akun konselor publik dan staf mitra sekolah"
+      description: "Daftar akun konselor publik dan staf mitra sekolah. Membutuhkan hak akses: `accounts.manage`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar profil konselor beserta status ketersediaan dan institusi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Buat akun konselor atau admin/Guru BK sekolah mitra baru"
+      description: "Buat akun konselor atau admin/Guru BK sekolah mitra baru. Membutuhkan hak akses: `accounts.manage`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "Konselor SMAN 1 Bandung"
+                email:
+                  type: "string"
+                  format: "email"
+                  example: "bk.sman1@sekolah.sch.id"
+                password:
+                  type: "string"
+                  minLength: 8
+                  example: "Rahasia123!"
+                account_type:
+                  type: "string"
+                  enum: ["counselor", "partner_staff"]
+                  example: "partner_staff"
+                institution:
+                  type: "string"
+                  example: "SMAN 1 Bandung"
+                license_number:
+                  type: "string"
+                  nullable: true
+                  example: "STR-BK-2026-0091"
+      responses:
+        "201":
+          description: "Akun konselor beserta pemetaan role otomatis berhasil dibuat"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/v1/institutions:
+    get:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Daftar seluruh institusi mitra (termasuk nonaktif) beserta pencarian"
+      description: "Daftar seluruh institusi mitra (termasuk nonaktif) beserta pencarian. Membutuhkan hak akses: `institutions.manage`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar institusi mitra untuk halaman manajemen kemitraan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Daftarkan institusi sekolah atau kampus mitra baru"
+      description: "Daftarkan institusi sekolah atau kampus mitra baru. Membutuhkan hak akses: `institutions.manage`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "SMA Negeri 3 Surabaya"
+                code:
+                  type: "string"
+                  example: "SMAN3-SBY"
+                institution_type:
+                  type: "string"
+                  enum: ["school", "university", "community"]
+                  example: "school"
+                contact_email:
+                  type: "string"
+                  format: "email"
+                  nullable: true
+                  example: "bk@sman3sby.sch.id"
+                address:
+                  type: "string"
+                  nullable: true
+                  example: "Jl. Memet Sastrowiryo No. 1, Surabaya"
+      responses:
+        "201":
+          description: "Institusi mitra tercatat dan muncul pada pilihan formulir laporan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/v1/roles:
+    get:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Daftar role beserta matriks permission yang dimiliki"
+      description: "Daftar role beserta matriks permission yang dimiliki. Membutuhkan hak akses: `roles.manage`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar role (super_admin, public_counselor, school_admin) dan hak akses"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/roles/{id}/permissions:
+    put:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Perbarui daftar permission pada suatu role"
+      description: "Perbarui daftar permission pada suatu role. Membutuhkan hak akses: `roles.manage`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                permissions:
+                  type: "array"
+                  items: {"type":"string"}
+                  example: ["reports.public.view", "reports.public.manage"]
+      responses:
+        "200":
+          description: "Hak akses role diperbarui dan dicatat dalam audit trail"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/v1/activity-logs:
+    get:
+      tags:
+        - "Autentikasi, Akun Konselor, Institusi Mitra, RBAC & Audit Trail (PBI-07, PBI-08, PBI-09)"
+      summary: "Riwayat aktivitas sistem (audit trail) tanpa membocorkan pesan rahasia"
+      description: "Riwayat aktivitas sistem (audit trail) tanpa membocorkan pesan rahasia. Membutuhkan hak akses: `activity_logs.view`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar log aktivitas terpaginasi dengan filter aksi dan pengguna"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/articles:
+    get:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Daftar artikel edukasi publik"
+      description: "Daftar artikel edukasi publik."
+      security: []
+      responses:
+        "200":
+          description: "Daftar artikel edukasi terbaru"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+    post:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Publikasikan artikel edukasi baru"
+      description: "Publikasikan artikel edukasi baru. Membutuhkan hak akses: `admin`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: "string"
+                  example: "Mengenali Tanda Perundungan Relasional di Lingkungan Sekolah"
+                excerpt:
+                  type: "string"
+                  example: "Panduan praktis bagi siswa dan guru mengenali pengucilan sosial."
+                content:
+                  type: "string"
+                  example: "Isi lengkap materi edukasi kesehatan mental dan pencegahan perundungan..."
+                image_url:
+                  type: "string"
+                  nullable: true
+                  example: "https://example.org/banner-edukasi.jpg"
+      responses:
+        "201":
+          description: "Artikel edukasi berhasil diterbitkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/tags:
+    get:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Daftar tag kategori artikel dan FAQ untuk publik"
+      description: "Daftar tag kategori artikel dan FAQ untuk publik."
+      security: []
+      responses:
+        "200":
+          description: "Daftar tag beserta slug"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/admin/tags:
+    post:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Tambah tag kategori baru untuk materi edukasi & FAQ"
+      description: "Tambah tag kategori baru untuk materi edukasi & FAQ."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: "string"
+                  example: "Keamanan Siber Remaja"
+      responses:
+        "201":
+          description: "Tag baru berhasil dibuat"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/faqs:
+    get:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Daftar FAQ aktif terurut untuk halaman beranda pengguna"
+      description: "Daftar FAQ aktif terurut untuk halaman beranda pengguna."
+      security: []
+      parameters:
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "Daftar FAQ aktif berdasarkan sort_order"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/faqs:
+    get:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Daftar seluruh FAQ terpaginasi dengan filter status dan pencarian"
+      description: "Daftar seluruh FAQ terpaginasi dengan filter status dan pencarian."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: "string"
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: "string"
+        - name: is_active
+          in: query
+          required: false
+          schema:
+            type: "integer"
+            enum: [0, 1]
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: "integer"
+            default: 10
+      responses:
+        "200":
+          description: "Daftar FAQ terpaginasi untuk dashboard admin/staf"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+    post:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Simpan item FAQ baru"
+      description: "Simpan item FAQ baru."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question:
+                  type: "string"
+                  example: "Apakah identitas saya benar-benar dirahasiakan saat melapor?"
+                answer:
+                  type: "string"
+                  example: "Ya, 100% anonim tanpa pencatatan identitas pribadi pelapor."
+                category:
+                  type: "string"
+                  nullable: true
+                  example: "Privasi & Keamanan"
+                sort_order:
+                  type: "integer"
+                  minimum: 0
+                  example: 1
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "201":
+          description: "FAQ baru berhasil disimpan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/faqs/{faq}:
+    put:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Perbarui isi, urutan, atau status aktif FAQ"
+      description: "Perbarui isi, urutan, atau status aktif FAQ."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: faq
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                question:
+                  type: "string"
+                  example: "Apakah identitas pelapor dijamin rahasia?"
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "200":
+          description: "Data FAQ berhasil diperbarui"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+    delete:
+      tags:
+        - "Edukasi Artikel, Tag Kategori & FAQ Knowledge Base (PBI-10, PBI-11, PBI-12)"
+      summary: "Hapus item FAQ"
+      description: "Hapus item FAQ."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: faq
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "200":
+          description: "FAQ berhasil dihapus dari basis data"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/kuis/soal:
+    get:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Daftar pertanyaan aktif kuis deteksi dini untuk beranda"
+      description: "Daftar pertanyaan aktif kuis deteksi dini untuk beranda."
+      security: []
+      responses:
+        "200":
+          description: "Daftar soal aktif terurut berdasarkan kolom urutan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/kuis/submit:
+    post:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Kirim jawaban kuis deteksi dini secara anonim"
+      description: "Kirim jawaban kuis deteksi dini secara anonim."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                skor_total:
+                  type: "integer"
+                  minimum: 0
+                  example: 4
+                kategori_hasil:
+                  type: "string"
+                  example: "Indikasi Kuat Perundungan"
+      responses:
+        "201":
+          description: "Hasil refleksi anonim tercatat untuk analitik agregat sekolah"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/rekomendasi-kuis:
+    get:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Ambil pesan rekomendasi tindak lanjut sesuai kategori hasil kuis"
+      description: "Ambil pesan rekomendasi tindak lanjut sesuai kategori hasil kuis."
+      security: []
+      parameters:
+        - name: hasil
+          in: query
+          required: true
+          schema:
+            type: "string"
+          example: "Indikasi Kuat Perundungan"
+      responses:
+        "200":
+          description: "Pesan rekomendasi dan tombol aksi (CTA) bagi siswa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/soal-kuis:
+    post:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Tambah butir soal kuis deteksi dini baru"
+      description: "Tambah butir soal kuis deteksi dini baru."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pertanyaan:
+                  type: "string"
+                  example: "Apakah perlakuan tersebut terjadi berulang kali secara sengaja?"
+                pilihan_a:
+                  type: "string"
+                  example: "Ya, Berulang"
+                pilihan_b:
+                  type: "string"
+                  example: "Tidak / Hanya Sekali"
+                bobot_a:
+                  type: "integer"
+                  example: 1
+                bobot_b:
+                  type: "integer"
+                  example: 0
+                urutan:
+                  type: "integer"
+                  example: 1
+      responses:
+        "201":
+          description: "Soal kuis baru berhasil disimpan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/hasil-kuis/statistik:
+    get:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Statistik agregat hasil kuis siswa per periode (minggu/bulan/semua)"
+      description: "Statistik agregat hasil kuis siswa per periode (minggu/bulan/semua)."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: "string"
+            enum: ["week", "month", "all"]
+      responses:
+        "200":
+          description: "Rincian distribusi hasil kuis dan daftar riwayat anonim"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/rekomendasi-kuis:
+    post:
+      tags:
+        - "Kuis Deteksi Dini, Statistik & Pesan Rekomendasi (PBI-13, PBI-14, PBI-15)"
+      summary: "Simpan konfigurasi pesan rekomendasi hasil kuis"
+      description: "Simpan konfigurasi pesan rekomendasi hasil kuis."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hasil:
+                  type: "string"
+                  example: "Indikasi Kuat Perundungan"
+                judul:
+                  type: "string"
+                  example: "Indikasi Kuat Perundungan Terdeteksi"
+                pesan:
+                  type: "string"
+                  example: "Kamu tidak sendirian. Segera kirim laporan anonim agar konselor dapat mendampingimu."
+                cta_label:
+                  type: "string"
+                  nullable: true
+                  example: "Buat Laporan Sekarang"
+                cta_url:
+                  type: "string"
+                  nullable: true
+                  example: "/report"
+                status:
+                  type: "string"
+                  enum: ["aktif", "nonaktif"]
+                  example: "aktif"
+      responses:
+        "201":
+          description: "Pesan rekomendasi kuis berhasil disimpan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/mood-options:
+    get:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Daftar opsi ekspresi kondisi emosional aktif untuk widget beranda"
+      description: "Daftar opsi ekspresi kondisi emosional aktif untuk widget beranda."
+      security: []
+      responses:
+        "200":
+          description: "Daftar opsi mood aktif (label, emoji, warna)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/mood-logs:
+    post:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Catat log refleksi kondisi emosional siswa secara anonim"
+      description: "Catat log refleksi kondisi emosional siswa secara anonim."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mood_option_id:
+                  type: "integer"
+                  example: 2
+      responses:
+        "201":
+          description: "Refleksi kondisi emosional berhasil dicatat tanpa data identitas"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/admin/mood-stats:
+    get:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Statistik ringkasan dan tren harian kondisi emosional siswa"
+      description: "Statistik ringkasan dan tren harian kondisi emosional siswa."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: start_date
+          in: query
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+        - name: end_date
+          in: query
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Ringkasan distribusi mood dan deret waktu tren harian"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/counseling-notes:
+    get:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Daftar rekam catatan sesi konseling rahasia dengan pencarian"
+      description: "Daftar rekam catatan sesi konseling rahasia dengan pencarian."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: "string"
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+      responses:
+        "200":
+          description: "Daftar catatan konseling terpaginasi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+    post:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Buat rekam catatan hasil konseling baru (tidak dapat dihapus/diedit isi aslinya)"
+      description: "Buat rekam catatan hasil konseling baru (tidak dapat dihapus/diedit isi aslinya)."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                student_name:
+                  type: "string"
+                  example: "Siswa Inisial A.P. (Kelas X-3)"
+                session_date:
+                  type: "string"
+                  format: "date"
+                  example: "2026-12-02"
+                content:
+                  type: "string"
+                  example: "Sesi konseling awal menunjukkan kecemasan sosial akibat pengucilan di grup kelas."
+      responses:
+        "201":
+          description: "Rekam konseling berhasil dibuat dengan kode arsip unik"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/counseling-notes/{counselingNote}/addendum:
+    post:
+      tags:
+        - "Pemantauan Kondisi Emosional & Catatan Rahasia Konseling (PBI-16, PBI-17)"
+      summary: "Tambahkan catatan lanjutan (addendum append-only) pada rekam konseling"
+      description: "Tambahkan catatan lanjutan (addendum append-only) pada rekam konseling."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: counselingNote
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: "string"
+                  example: "Tindak lanjut minggu ke-2: wali kelas telah memfasilitasi kesepakatan kelas aman."
+      responses:
+        "200":
+          description: "Addendum berhasil ditambahkan tanpa mengubah catatan sesi awal"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/announcements/active:
+    get:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Daftar pengumuman publik & kampanye mitra yang sedang aktif tayang"
+      description: "Daftar pengumuman publik & kampanye mitra yang sedang aktif tayang."
+      security: []
+      responses:
+        "200":
+          description: "Daftar pengumuman aktif dalam rentang tanggal tayang"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/admin/announcements:
+    post:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Buat pengumuman publik atau kampanye sekolah mitra baru"
+      description: "Buat pengumuman publik atau kampanye sekolah mitra baru. Membutuhkan hak akses: `admin`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: "string"
+                  example: "Pekan Sekolah Ramah & Bebas Perundungan"
+                content:
+                  type: "string"
+                  example: "Layanan konsultasi tatap muka dan pelaporan anonim aktif penuh bersama mitra psikolog remaja."
+                category:
+                  type: "string"
+                  example: "kampanye"
+                partner_name:
+                  type: "string"
+                  nullable: true
+                  example: "Pusat Layanan Psikologi Remaja"
+                start_date:
+                  type: "string"
+                  format: "date"
+                  example: "2026-12-01"
+                end_date:
+                  type: "string"
+                  format: "date"
+                  example: "2026-12-20"
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "201":
+          description: "Pengumuman berhasil disimpan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/testimonials:
+    get:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Daftar cerita keberhasilan pemulihan penyintas yang telah terbit"
+      description: "Daftar cerita keberhasilan pemulihan penyintas yang telah terbit."
+      security: []
+      responses:
+        "200":
+          description: "Daftar testimoni terbit (mendukung penjadwalan publish_at)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+  /api/staff/testimonials:
+    post:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Tambah atau jadwalkan tayang cerita pemulihan baru"
+      description: "Tambah atau jadwalkan tayang cerita pemulihan baru."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                author_alias:
+                  type: "string"
+                  example: "Siswa Anonim · Kelas XI"
+                content:
+                  type: "string"
+                  example: "Melalui kode tiket rahasia YouthHeal, kasus saya ditangani tanpa rasa takut."
+                is_featured:
+                  type: "boolean"
+                  example: true
+                is_draft:
+                  type: "boolean"
+                  example: false
+                publish_at:
+                  type: "string"
+                  format: "date-time"
+                  nullable: true
+                  example: "2026-12-15T08:00:00+07:00"
+      responses:
+        "201":
+          description: "Cerita pemulihan berhasil disimpan atau dijadwalkan tayang"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+  /api/v1/peer-supporters:
+    post:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Pendaftaran calon Duta Anti-Perundungan / Peer Supporter"
+      description: "Pendaftaran calon Duta Anti-Perundungan / Peer Supporter."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: "string"
+                  example: "Nadia Pramesti"
+                email:
+                  type: "string"
+                  format: "email"
+                  example: "nadia.pramesti@siswa.sch.id"
+                phone:
+                  type: "string"
+                  example: "081234567890"
+                institution:
+                  type: "string"
+                  example: "SMAN 1 Bandung"
+                motivation:
+                  type: "string"
+                  example: "Ingin menjadi teman sebaya yang suportif dan menciptakan ruang aman di sekolah."
+      responses:
+        "201":
+          description: "Pendaftaran duta sebaya tercatat dengan status verifikasi pending"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+    get:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Daftar pendaftar dan anggota aktif Peer Supporter untuk verifikasi admin"
+      description: "Daftar pendaftar dan anggota aktif Peer Supporter untuk verifikasi admin. Membutuhkan hak akses: `accounts.manage`."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Daftar Peer Supporter beserta status verifikasi dan keaktifan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/peer-supporters/{id}/status:
+    patch:
+      tags:
+        - "Pengumuman Mitra, Cerita Pemulihan & Duta Peer Supporter (PBI-19, PBI-20, PBI-22)"
+      summary: "Verifikasi atau perbarui status keaktifan Duta Peer Supporter"
+      description: "Verifikasi atau perbarui status keaktifan Duta Peer Supporter. Membutuhkan hak akses: `accounts.manage`."
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                verification_status:
+                  type: "string"
+                  enum: ["pending", "verified", "rejected"]
+                  example: "verified"
+                is_active:
+                  type: "boolean"
+                  example: true
+      responses:
+        "200":
+          description: "Status verifikasi Peer Supporter berhasil diperbarui"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StandardSuccessResponse"
+        "401":
+          description: "Token Sanctum tidak ditemukan, tidak valid, atau telah kedaluwarsa"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Pengguna terautentikasi tetapi tidak memiliki permission yang disyaratkan"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Validasi parameter atau muatan permintaan tidak terpenuhi"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: "Token akses dari POST /api/login yang dikirim lewat header Authorization: Bearer <token>"
+  schemas:
+    StandardSuccessResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Operasi berhasil dijalankan."
+        data:
+          type: object
+          nullable: true
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Akses ditolak."
+    ValidationErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Data yang dikirim tidak valid."
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ReportSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+          example: 42
+        last_7_days:
+          type: integer
+          example: 9
+        by_status:
+          type: object
+          properties:
+            Pending: { type: integer, example: 8 }
+            Investigating: { type: integer, example: 14 }
+            Ditanggapi: { type: integer, example: 20 }
+        by_source:
+          type: object
+          properties:
+            public: { type: integer, example: 25 }
+            school: { type: integer, example: 17 }
+        by_severity:
+          type: object
+          properties:
+            Ringan: { type: integer, example: 12 }
+            Sedang: { type: integer, example: 19 }
+            Parah: { type: integer, example: 11 }
