@@ -16,6 +16,7 @@ import {
   MegaphoneIcon,
   ActivityIcon,
   LockIcon, // [PBI-17]
+  CalendarIcon, // [PBI-18]
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
 
@@ -250,6 +251,15 @@ export default function DashboardPage() {
           >
             <LockIcon size={15} aria-hidden="true" />
             Catatan Konseling
+          </Link>
+          {/* [PBI-18] Akses daftar & status jadwal booking konseling */}
+          <Link
+            href="/dashboard/jadwal-konseling"
+            className="btn btn-secondary"
+            style={{ fontSize: '0.825rem', padding: '0.5rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+          >
+            <CalendarIcon size={15} aria-hidden="true" />
+            Jadwal Konseling
           </Link>
           <button
             onClick={handleLogout}
