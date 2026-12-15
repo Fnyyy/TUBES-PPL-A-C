@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   api,
   Announcement,
@@ -62,6 +63,7 @@ function formatDateID(dateStr: string): string {
 }
 
 export default function AnnouncementManager() {
+  const [mounted, setMounted] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -108,6 +110,7 @@ export default function AnnouncementManager() {
   };
 
   useEffect(() => {
+    setMounted(true);
     loadAnnouncements();
   }, []);
 
@@ -521,14 +524,15 @@ export default function AnnouncementManager() {
       </div>
 
       {/* Create / Edit Modal */}
-      {formOpen && (
+      {mounted && formOpen && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.45)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1100,
+            background: 'rgba(15, 23, 42, 0.52)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 2000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -710,18 +714,20 @@ export default function AnnouncementManager() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Extend Duration Modal */}
-      {extendTarget && (
+      {mounted && extendTarget && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.45)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1100,
+            background: 'rgba(15, 23, 42, 0.52)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 2000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -856,18 +862,20 @@ export default function AnnouncementManager() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && (
+      {mounted && deleteTarget && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.45)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 1100,
+            background: 'rgba(15, 23, 42, 0.52)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 2000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -920,7 +928,8 @@ export default function AnnouncementManager() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

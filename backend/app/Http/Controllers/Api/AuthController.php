@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,7 +15,7 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $credentials = $request->validate([
-            'email'    => 'required|email',
+            'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
@@ -39,14 +40,32 @@ class AuthController extends Controller
             ]);
         }
 
+        // Periksa status akun konselor atau staf mitra
+        if ($user->counselorProfile && !$user->counselorProfile->is_active) {
+            throw ValidationException::withMessages([
+                'email' => [
+                    'Akun sudah dinonaktifkan. Silakan hubungi administrator.',
+                ],
+            ]);
+        }
+
         $token = $user->createToken('auth-token')->plainTextToken;
 
+        // Catat aktivitas login
+        ActivityLogger::log(
+            'login',
+            $user->name . ' berhasil login ke sistem.',
+            $user,
+            null,
+            ['email' => $user->email]
+        );
+
         return response()->json([
-            'user'  => [
-                'id'    => $user->id,
-                'name'  => $user->name,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
                 'email' => $user->email,
-                'role'  => $user->role,
+                'role' => $user->role,
             ],
             'token' => $token,
         ]);
@@ -54,9 +73,20 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        $user = $request->user();
+
+        // Catat aktivitas logout sebelum token dihapus
+        ActivityLogger::log(
+            'logout',
+            $user->name . ' berhasil logout dari sistem.',
+            $user
+        );
+
         $request->user()->currentAccessToken()->delete();
 
-        return response()->json(['message' => 'Berhasil logout.']);
+        return response()->json([
+            'message' => 'Berhasil logout.',
+        ]);
     }
 
     public function me(Request $request): JsonResponse

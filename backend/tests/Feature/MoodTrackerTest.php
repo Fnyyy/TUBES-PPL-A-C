@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\MoodLog;
 use App\Models\MoodOption;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -15,7 +15,7 @@ use Tests\TestCase;
  */
 class MoodTrackerTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private function actingAsAdmin(): User
     {

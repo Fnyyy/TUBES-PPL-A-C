@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CounselingBooking;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -14,7 +14,7 @@ use Tests\TestCase;
  */
 class CounselingBookingTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private function actingAsStaff(): User
     {

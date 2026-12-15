@@ -7,7 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ReportResponse extends Model
 {
-    protected $fillable = ['report_id', 'user_id', 'message'];
+    protected $fillable = ['report_id', 'user_id', 'message', 'is_internal'];
+
+    protected $casts = [
+        'is_internal' => 'boolean',
+    ];
 
     public function report(): BelongsTo
     {

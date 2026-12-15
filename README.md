@@ -10,21 +10,27 @@ Cloning & modern redesign dari [youtheal-new.vercel.app](https://youtheal-new.ve
 ## Fitur Utama
 
 1. **Laporan 100% Anonim (`/report`)**
-   - Pemilihan kategori bullying (Fisik, Verbal, Siber, Sosial, Pelecehan, Lainnya).
+   - Tipe pelaporan: **Umum/Independen** atau **Afiliasi Sekolah/Kampus Mitra** (dropdown institusi aktif).
+   - Pemilihan kategori bullying (dimuat dari database).
    - Skala urgensi / keparahan kejadian.
    - Pengecekan panjang deskripsi realtime (minimal 30 karakter, maksimal 2000 karakter).
-   - Unggah bukti screenshot/foto (JPG, PNG, WebP).
+   - Unggah bukti JPG, PNG, WebP, atau PDF (maks. 5MB) lewat klik atau drag & drop, dengan pratinjau. File disimpan privat.
    - Pembuatan otomatis **Kode Tiket Unik 6-Karakter** (disimpan pelapor untuk pelacakan).
+   - Kategori hanya yang aktif; endpoint kirim dan lacak dibatasi laju untuk mencegah spam/penebakan kode.
 
 2. **Lacak Status dengan Debounce (`/track`)**
    - Debounce search (500ms): Otomatis memicu pencarian API saat mengetik kode tiket tanpa membebani server.
    - Menampilkan status realtime (*Pending*, *Investigating*, *Ditanggapi*).
-   - Timeline respon dan arahan perlindungan dari konselor/guru BK.
+   - Timeline respon dan arahan perlindungan dari konselor/guru BK. Memo rujukan internal tidak pernah ditampilkan ke pelapor.
 
 3. **Portal Khusus Guru BK / Konselor (`/login` & `/dashboard`)**
    - Autentikasi berbasis token Sanctum.
-   - Filter status laporan dan pencarian dengan debounce.
-   - Modal telaah kronologi insiden, pembaruan status, dan pengiriman pesan tindak lanjut ke siswa pelapor.
+   - Filter status, kanal (Publik / Sekolah Mitra), urgensi, dan pencarian dengan debounce.
+   - Akses laporan dibatasi per role (Super Admin, Konselor Publik, Admin/Guru BK sekolah mitra).
+   - Modal telaah kronologi, penampil bukti aman, riwayat tindak lanjut, pembaruan status, tanggapan ke pelapor, dan memo rujukan internal.
+   - Ringkasan statistik, urutan prioritas laporan darurat, ekspor CSV, dan pengelolaan institusi mitra.
+   - Audit trail aksi tindak lanjut di `/dashboard/activity-logs`.
+   - Daftar endpoint lengkap & pengujian: lihat [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
 
 4. **Screener Cepat & Refleksi Emosional**
    - Kuis 3-pertanyaan untuk deteksi dini pola perundungan vs konflik interpersonal biasa.
@@ -141,6 +147,21 @@ Buka **Terminal Baru (Split Terminal)** di VS Code/Antigravity:
 
 ---
 
+### ✅ Menjalankan Test
+
+```bash
+cd backend
+php artisan migrate:fresh --seed --force
+php vendor/bin/phpunit          # feature test (SQLite in-memory)
+
+cd ../frontend
+npm run build                   # type-check + build produksi
+```
+
+Browser test Dusk (`backend/tests/Browser`) butuh Chrome dan kedua server aktif; jalankan `php artisan dusk`. Detail cakupan test modul pelaporan ada di [docs/modul-1-pelaporan.md](docs/modul-1-pelaporan.md).
+
+---
+
 ### 🔑 Akun Login Default (Konselor / Guru BK)
 
 Untuk menguji fitur **Portal Konselor BK** (`/login` & `/dashboard`):
@@ -168,3 +189,6 @@ Untuk menguji fitur **Portal Konselor BK** (`/login` & `/dashboard`):
    - Buka file `php.ini` di folder PHP kalian (misalnya `C:\php\php.ini` atau XAMPP).
    - Hapus tanda titik koma (`;`) di depan baris `extension=pdo_pgsql` dan `extension=pgsql`.
    - Simpan file dan restart terminal.
+
+6. **Manajemen Peer Supporters**
+   - Pengelolaan data peer supporter melalui dashboard, termasuk tambah, edit, hapus, dan pengelolaan akun.

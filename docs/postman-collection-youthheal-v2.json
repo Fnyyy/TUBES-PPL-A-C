@@ -1,0 +1,749 @@
+{
+  "info": {
+    "name": "YouthHeal API v2.0 — PPL Sprint 1 & 2",
+    "description": "Koleksi pengujian REST API YouthHeal siap impor ke Postman / Bruno / Hoppscotch untuk demonstrasi Sprint 1 & Sprint 2.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api",
+      "type": "string"
+    },
+    {
+      "key": "bearer_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tracking_code",
+      "value": "YH9K4P",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Autentikasi & Profil Petugas (PBI-07)",
+      "item": [
+        {
+          "name": "POST Login Guru BK / Super Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bk@sekolah.ac.id\",\n  \"password\": \"password\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "GET Profil Pengguna Saat Ini (/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/me"
+          }
+        },
+        {
+          "name": "POST Logout Cabut Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Pelaporan Anonim & Lacak Tiket (PBI-01, PBI-02)",
+      "item": [
+        {
+          "name": "GET Daftar Institusi Sekolah Mitra Aktif",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/institutions"
+          }
+        },
+        {
+          "name": "POST Kirim Laporan Anonim Publik",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"severity\": \"Parah\",\n  \"description\": \"Kronologi kejadian perundungan verbal dan pengucilan berulang di area koridor lantai dua.\",\n  \"perpetrator\": \"Inisial R.A. (Kelas XI)\",\n  \"incident_date\": \"2026-12-01\",\n  \"incident_location\": \"Koridor Lantai 2 Gedung Utama\"\n}"
+            },
+            "url": "{{base_url}}/reports"
+          }
+        },
+        {
+          "name": "GET Lacak Status Tiket 6 Karakter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/reports/track/{{tracking_code}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Portal Dashboard Konselor & Ekspor CSV (PBI-01, PBI-02, PBI-03)",
+      "item": [
+        {
+          "name": "GET Daftar Laporan Terfilter & Prioritas Darurat",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/dashboard/reports?sort=priority&page=1"
+          }
+        },
+        {
+          "name": "GET Ringkasan Statistik Laporan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/dashboard/reports/summary"
+          }
+        },
+        {
+          "name": "GET Ekspor Laporan CSV Bertanggal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/csv"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/dashboard/reports/export?sort=priority"
+          }
+        },
+        {
+          "name": "GET Detail Laporan & Riwayat Memo Internal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/reports/1"
+          }
+        },
+        {
+          "name": "GET Unduh Bukti Laporan Privat",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/reports/1/evidence"
+          }
+        },
+        {
+          "name": "PUT Perbarui Status Penanganan Laporan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Investigating\"\n}"
+            },
+            "url": "{{base_url}}/reports/1/status"
+          }
+        },
+        {
+          "name": "POST Kirim Tanggapan Resmi ke Pelapor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Laporan kamu telah kami terima. Tim BK menjadwalkan pendampingan aman minggu ini.\",\n  \"is_internal\": false\n}"
+            },
+            "url": "{{base_url}}/reports/1/respond"
+          }
+        },
+        {
+          "name": "POST Simpan Memo Rujukan Internal Konselor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Koordinasi internal dengan wali kelas XI-2 dan psikolog mitra hari Kamis.\",\n  \"is_internal\": true\n}"
+            },
+            "url": "{{base_url}}/reports/1/respond"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Master Data Kategori, Keparahan & Hotline Darurat (PBI-04..06)",
+      "item": [
+        {
+          "name": "GET Kategori Perundungan Publik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/categories?is_active=true"
+          }
+        },
+        {
+          "name": "POST Admin Tambah Kategori Perundungan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Intimidasi Akademik\",\n  \"description\": \"Pemaksaan tugas atau pemerasan di lingkungan belajar.\",\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/admin/categories"
+          }
+        },
+        {
+          "name": "GET Tingkat Keparahan Publik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/severity-levels"
+          }
+        },
+        {
+          "name": "GET Direktori Kontak Darurat Nasional",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/emergency-contacts"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Manajemen Akun, Institusi Mitra, Role RBAC & Audit (PBI-07..09)",
+      "item": [
+        {
+          "name": "GET Daftar Konselor & Staf Mitra",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/counselors"
+          }
+        },
+        {
+          "name": "GET Daftar Institusi Mitra (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/institutions"
+          }
+        },
+        {
+          "name": "POST Tambah Institusi Sekolah Mitra",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"SMAN 5 Bandung\",\n  \"code\": \"SMAN5-BDG\",\n  \"institution_type\": \"school\",\n  \"contact_email\": \"bk@sman5bdg.sch.id\"\n}"
+            },
+            "url": "{{base_url}}/v1/institutions"
+          }
+        },
+        {
+          "name": "GET Matriks Role & Permission",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/roles"
+          }
+        },
+        {
+          "name": "GET Riwayat Aktivitas Audit Trail",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/activity-logs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Edukasi Artikel, Tag & FAQ Knowledge Base (PBI-10..12)",
+      "item": [
+        {
+          "name": "GET Daftar Artikel Edukasi Publik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/articles"
+          }
+        },
+        {
+          "name": "GET Daftar Tag Kategori Publik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/tags"
+          }
+        },
+        {
+          "name": "GET Daftar FAQ Aktif Beranda Pengguna",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/faqs"
+          }
+        },
+        {
+          "name": "GET Daftar FAQ Terpaginasi (Dashboard Admin/Staf)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/faqs?per_page=10"
+          }
+        },
+        {
+          "name": "POST Tambah FAQ Baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Berapa lama rata-rata laporan ditinjau oleh konselor?\",\n  \"answer\": \"Laporan darurat ditinjau maksimal dalam 1x24 jam kerja oleh tim konselor berwenang.\",\n  \"category\": \"Alur Pelaporan\",\n  \"sort_order\": 4,\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/admin/faqs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Kuis Deteksi Dini, Mood Tracker & Catatan Konseling (PBI-13..17)",
+      "item": [
+        {
+          "name": "GET Soal Kuis Deteksi Dini Aktif",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/kuis/soal"
+          }
+        },
+        {
+          "name": "POST Submit Hasil Kuis Anonim",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skor_total\": 4,\n  \"kategori_hasil\": \"Indikasi Kuat Perundungan\"\n}"
+            },
+            "url": "{{base_url}}/kuis/submit"
+          }
+        },
+        {
+          "name": "GET Statistik Hasil Kuis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/hasil-kuis/statistik?period=month"
+          }
+        },
+        {
+          "name": "GET Opsi Kondisi Emosional (Mood)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/mood-options"
+          }
+        },
+        {
+          "name": "GET Statistik & Tren Mood Siswa",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/admin/mood-stats"
+          }
+        },
+        {
+          "name": "GET Daftar Catatan Rahasia Konseling",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/counseling-notes"
+          }
+        },
+        {
+          "name": "POST Buat Catatan Sesi Konseling Baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_name\": \"Siswa Inisial D.N. (Kelas X-1)\",\n  \"session_date\": \"2026-12-05\",\n  \"content\": \"Sesi pendampingan perdana berjalan kondusif, disepakati pemantauan berkala dua mingguan.\"\n}"
+            },
+            "url": "{{base_url}}/counseling-notes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Pengumuman Mitra, Testimoni & Peer Supporter (PBI-19, 20, 22)",
+      "item": [
+        {
+          "name": "GET Pengumuman Publik & Mitra Aktif",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/announcements/active"
+          }
+        },
+        {
+          "name": "GET Cerita Keberhasilan Pemulihan (Testimoni)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/testimonials"
+          }
+        },
+        {
+          "name": "POST Pendaftaran Publik Duta Peer Supporter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bima Saputra\",\n  \"email\": \"bima.saputra@siswa.sch.id\",\n  \"phone\": \"081322334455\",\n  \"institution\": \"SMAN 1 Bandung\",\n  \"motivation\": \"Siap mendukung teman sebaya untuk berani bicara dan mencegah perundungan di lingkungan sekolah.\",\n  \"code_of_conduct_accepted\": true\n}"
+            },
+            "url": "{{base_url}}/v1/peer-supporters"
+          }
+        },
+        {
+          "name": "GET Daftar Pendaftar Peer Supporter (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bearer_token}}"
+              }
+            ],
+            "url": "{{base_url}}/v1/peer-supporters"
+          }
+        }
+      ]
+    }
+  ]
+}

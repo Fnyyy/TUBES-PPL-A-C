@@ -180,8 +180,15 @@ function TrackContent() {
             </div>
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Urgensi</div>
-              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{report.severity || 'Normal'}</div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{report.severity === 'Parah' ? 'Darurat' : report.severity || 'Normal'}</div>
             </div>
+            {report.handled_by && (
+              // PBI-01: pelapor tahu laporannya diteruskan ke mana
+              <div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Ditangani oleh</div>
+                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{report.handled_by}</div>
+              </div>
+            )}
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Waktu Pelaporan</div>
               <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
