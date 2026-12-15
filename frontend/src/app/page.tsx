@@ -13,6 +13,7 @@ import {
   AlertTriangleIcon,
   PhoneIcon,
   ActivityIcon,
+  CalendarIcon, // [PBI-18]
 } from '@/components/Icons';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
 import ShinyText from '@/components/reactbits/ShinyText';
@@ -25,6 +26,7 @@ import DecryptedText from '@/components/reactbits/DecryptedText';
 import YouthHealLogo from '@/components/YouthHealLogo';
 import AnnouncementBanner from '@/components/AnnouncementBanner';
 import ArticleSection from '@/components/ArticleSection';
+import CounselingCtaBanner from '@/components/CounselingCtaBanner'; // [PBI-18]
 import { api } from '@/lib/api';
 import type { SoalKuis, MoodOption } from '@/lib/api';
 
@@ -420,10 +422,29 @@ export default function HomePage() {
                 </ScrollReveal>
               </div>
 
-              {/* [PBI-16 CREATE] Pesan penguatan muncul setelah mood diklik & log terkirim */}
+              {/* [PBI-16 CREATE + PBI-18 CTA] Pesan penguatan muncul setelah mood diklik & tawaran konseling */}
               {selectedMoodMessage && (
                 <div style={{ background: '#ffffff', border: '1px solid #bfdbfe', borderLeft: '4px solid var(--primary)', padding: '1rem 1.25rem', borderRadius: '18px', fontSize: '0.875rem', color: 'var(--text)', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.06)' }}>
-                  {selectedMoodMessage}
+                  <p style={{ margin: 0, lineHeight: 1.6 }}>{selectedMoodMessage}</p>
+                  <div style={{ marginTop: '0.75rem', paddingTop: '0.7rem', borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
+                      Ingin bercerita lebih lanjut secara privat?
+                    </span>
+                    <Link
+                      href="/konseling"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        color: 'var(--primary)',
+                      }}
+                    >
+                      <CalendarIcon size={14} aria-hidden="true" />
+                      Jadwalkan Sesi Konseling &rarr;
+                    </Link>
+                  </div>
                 </div>
               )}
             </SpotlightCard>
@@ -730,6 +751,9 @@ export default function HomePage() {
         </ScrollReveal>
         </div>
       </section>
+
+      {/* [PBI-18] Section CTA Layanan Booking Konseling Privat */}
+      <CounselingCtaBanner />
 
       {/* Closing CTA Banner with YouthHeal Logo */}
       <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #ffffff 0%, #f0f7ff 100%)' }}>
