@@ -131,5 +131,9 @@ class DatabaseSeeder extends Seeder
 
         foreach ($moods as $mood) {
             MoodOption::firstOrCreate(['label' => $mood['label']], [...$mood, 'is_active' => true]);
-        }    }
+        }
+
+        // [PBI-16, 17, 18] Seed data demo realistis untuk Mood Log, Catatan Konseling, & Booking
+        $this->call(CounselingSeeder::class);
+    }
 }
