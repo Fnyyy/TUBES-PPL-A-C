@@ -15,6 +15,7 @@ function staticPageFormData(payload: StaticPagePayload, method?: 'PUT'): FormDat
   formData.append('slug', payload.slug);
   formData.append('content', payload.content);
   if (payload.image) formData.append('image', payload.image);
+  formData.append('status', payload.status ?? 'published');
   if (method) formData.append('_method', method);
   return formData;
 }
@@ -438,6 +439,8 @@ export const api = {
       method: 'POST',
       body: staticPageFormData(payload, 'PUT'),
     }),
+  getStaticPageRevisions: (id: number) =>
+    request<{ data: StaticPageRevision[] }>(`/admin/pages/${id}/revisions`, { cache: 'no-store' }),
   deleteStaticPage: (id: number) =>
     request<{ message: string }>(`/admin/pages/${id}`, {
       method: 'DELETE',
@@ -963,9 +966,24 @@ export type StaticPage = {
   content: string;
   image_url?: string | null;
   is_mandatory: boolean;
+  is_published: boolean;
+  draft_revision?: StaticPageRevision | null;
   author?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+};
+
+export type StaticPageRevision = {
+  id: number;
+  version: number;
+  title: string;
+  slug: string;
+  content: string;
+  has_image: boolean;
+  status: 'draft' | 'published' | 'superseded';
+  author?: string | null;
+  published_at?: string | null;
+  created_at?: string | null;
 };
 
 export type StaticPagePayload = {
@@ -973,6 +991,7 @@ export type StaticPagePayload = {
   slug: string;
   content: string;
   image?: File | null;
+  status?: 'draft' | 'published';
 };
 
 export type SoalKuisInput = {

@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { api, extractApiError, StaticPage, StaticPagePayload } from '@/lib/api';
+import RichTextEditor from '@/components/RichTextEditor';
+import StaticPageRevisionHistory from '@/components/StaticPageRevisionHistory';
 import { useDebounce } from '@/lib/debounce';
 import { useDialogAccessibility } from '@/lib/useDialogAccessibility';
 import {
@@ -37,6 +39,10 @@ function formatDateID(dateStr?: string | null): string {
   });
 }
 
+function plainText(content: string): string {
+  return content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export default function StaticPageManager() {
   const [mounted, setMounted] = useState(false);
   const [pages, setPages] = useState<StaticPage[]>([]);
@@ -60,6 +66,7 @@ export default function StaticPageManager() {
   // Delete Modal State
   const [deleteTarget, setDeleteTarget] = useState<StaticPage | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState<StaticPage | null>(null);
 
   const formDialogRef = useDialogAccessibility<HTMLElement>(formOpen, () => {
     if (!submitting) setFormOpen(false);
@@ -121,11 +128,12 @@ export default function StaticPageManager() {
   };
 
   const openEditModal = (item: StaticPage) => {
+    const source = item.draft_revision ?? item;
     setEditingItem(item);
-    setTitle(item.title);
-    setSlug(item.slug);
+    setTitle(source.title);
+    setSlug(source.slug);
     setSlugTouched(true);
-    setContent(item.content);
+    setContent(source.content);
     setSelectedImage(null);
     setFormError(null);
     setFormOpen(true);
@@ -143,13 +151,16 @@ export default function StaticPageManager() {
     setSlug(value);
   };
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (status: 'draft' | 'published') => {
     setFormError(null);
 
     const normalizedSlug = editingItem?.is_mandatory ? editingItem.slug : slugify(slug);
     if (!normalizedSlug) {
       setFormError('Slug URL harus mengandung huruf atau angka yang valid.');
+      return;
+    }
+    if (plainText(content).length < 10) {
+      setFormError('Konten halaman minimal 10 karakter.');
       return;
     }
 
@@ -159,15 +170,16 @@ export default function StaticPageManager() {
       slug: normalizedSlug,
       content: content.trim(),
       image: selectedImage,
+      status,
     };
 
     try {
       if (editingItem) {
         const res = await api.updateStaticPage(editingItem.id, payload);
-        setFeedback({ type: 'success', message: res.message || 'Halaman statis berhasil diperbarui.' });
+        setFeedback({ type: 'success', message: res.message || (status === 'draft' ? 'Draf berhasil disimpan.' : 'Halaman berhasil dipublikasikan.') });
       } else {
         const res = await api.createStaticPage(payload);
-        setFeedback({ type: 'success', message: res.message || 'Halaman statis berhasil ditambahkan.' });
+        setFeedback({ type: 'success', message: res.message || (status === 'draft' ? 'Draf berhasil disimpan.' : 'Halaman berhasil dipublikasikan.') });
       }
       setFormOpen(false);
       setSelectedImage(null);
@@ -177,6 +189,11 @@ export default function StaticPageManager() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleFormSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void handleSave('published');
   };
 
   const handleDeleteConfirm = async () => {
@@ -329,6 +346,9 @@ export default function StaticPageManager() {
                     Jenis
                   </th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                    Status
+                  </th>
+                  <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                     Diperbarui
                   </th>
                   <th style={{ padding: '0.85rem 1.25rem', fontWeight: 700, fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', textAlign: 'right' }}>
@@ -341,7 +361,7 @@ export default function StaticPageManager() {
                   <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '1rem 1.25rem', maxWidth: '380px' }}>
                       <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: '0.2rem' }}>
-                        {item.title}
+                        {item.draft_revision?.title ?? item.title}
                       </div>
                       <div
                         style={{
@@ -354,27 +374,29 @@ export default function StaticPageManager() {
                           lineHeight: 1.45,
                         }}
                       >
-                        {item.content}
+                        {plainText(item.draft_revision?.content ?? item.content)}
                       </div>
                     </td>
                     <td style={{ padding: '1rem 1.25rem', whiteSpace: 'nowrap' }}>
-                      <Link
-                        href={`/pages/${item.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tech-font"
-                        style={{
-                          fontSize: '0.775rem',
-                          color: 'var(--primary)',
-                          background: 'var(--primary-subtle)',
-                          border: '1px solid var(--primary-border)',
-                          padding: '0.22rem 0.6rem',
-                          borderRadius: '9999px',
-                          display: 'inline-block',
-                        }}
-                      >
-                        /pages/{item.slug}
-                      </Link>
+                      {item.is_published ? (
+                        <Link
+                          href={`/pages/${item.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="tech-font"
+                          style={{
+                            fontSize: '0.775rem',
+                            color: 'var(--primary)',
+                            background: 'var(--primary-subtle)',
+                            border: '1px solid var(--primary-border)',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: '9999px',
+                            display: 'inline-block',
+                          }}
+                        >
+                          /pages/{item.slug}
+                        </Link>
+                      ) : <span style={{ color: 'var(--text-dim)', fontSize: '0.8rem' }}>Belum dipublikasikan</span>}
                     </td>
                     <td style={{ padding: '1rem 1.25rem', whiteSpace: 'nowrap' }}>
                       {item.is_mandatory ? (
@@ -386,21 +408,33 @@ export default function StaticPageManager() {
                         <span className="badge badge-neutral">Tambahan</span>
                       )}
                     </td>
+                    <td style={{ padding: '1rem 1.25rem', whiteSpace: 'nowrap' }}>
+                      {item.is_published ? (
+                        <span className="badge badge-investigating">Dipublikasikan</span>
+                      ) : (
+                        <span className="badge badge-neutral">Draf</span>
+                      )}
+                      {item.draft_revision && item.is_published && (
+                        <div style={{ marginTop: '0.35rem' }}><span className="badge badge-neutral">Draf baru</span></div>
+                      )}
+                    </td>
                     <td style={{ padding: '1rem 1.25rem', color: 'var(--text-muted)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                      {formatDateID(item.updated_at)}
+                      {formatDateID(item.draft_revision?.created_at ?? item.updated_at)}
                     </td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        <Link
-                          href={`/pages/${item.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-secondary"
-                          title="Buka halaman publik"
-                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
-                        >
-                          Lihat
-                        </Link>
+                        {item.is_published && (
+                          <Link
+                            href={`/pages/${item.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-secondary"
+                            title="Buka halaman publik"
+                            style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                          >
+                            Lihat
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
@@ -410,6 +444,15 @@ export default function StaticPageManager() {
                         >
                           <EditIcon size={13} />
                           Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHistoryTarget(item)}
+                          className="btn btn-secondary"
+                          title="Lihat riwayat revisi"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                        >
+                          Riwayat
                         </button>
                         {item.is_mandatory ? (
                           <button
@@ -591,9 +634,9 @@ export default function StaticPageManager() {
                 <small style={{ display: 'block', color: 'var(--text-dim)', marginTop: '0.35rem', fontSize: '0.75rem' }}>
                   PNG, JPG, atau WebP. Ukuran maksimal 2 MB.
                 </small>
-                {(imagePreview || editingItem?.image_url) && (
+                {(imagePreview || (!editingItem?.draft_revision && editingItem?.image_url)) && (
                   <img
-                    src={imagePreview || editingItem?.image_url || ''}
+                    src={imagePreview || (!editingItem?.draft_revision ? editingItem?.image_url : null) || ''}
                     alt="Pratinjau gambar halaman"
                     style={{
                       display: 'block',
@@ -606,23 +649,26 @@ export default function StaticPageManager() {
                     }}
                   />
                 )}
+                {editingItem?.draft_revision?.has_image && !imagePreview && (
+                  <small style={{ display: 'block', color: 'var(--text-dim)', marginTop: '0.5rem', fontSize: '0.75rem' }}>
+                    Draf ini menyimpan gambar yang akan digunakan saat dipublikasikan.
+                  </small>
+                )}
               </div>
 
               <div className="form-group" style={{ marginBottom: '1.5rem' }}>
                 <label className="form-label" htmlFor="static-page-content">Konten Halaman</label>
-                <textarea
-                  id="static-page-content"
-                  className="form-textarea"
-                  rows={10}
-                  placeholder="Tuliskan isi lengkap halaman statis untuk ditampilkan kepada pengguna..."
+                <RichTextEditor
+                  labelledBy="static-page-content"
                   value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  minLength={10}
-                  required
+                  onChange={setContent}
                 />
+                <span id="static-page-content" style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
+                  Konten Halaman
+                </span>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.65rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={() => { if (!submitting) setFormOpen(false); }}
@@ -631,15 +677,22 @@ export default function StaticPageManager() {
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Simpan Halaman'}
-                </button>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void handleSave('draft')}>
+                    {submitting ? 'Menyimpan...' : 'Simpan Draf'}
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                    {submitting ? 'Menyimpan...' : 'Publikasikan'}
+                  </button>
+                </div>
               </div>
             </form>
           </section>
         </div>,
         document.body
       )}
+
+      <StaticPageRevisionHistory page={historyTarget} onClose={() => setHistoryTarget(null)} />
 
       {/* Delete Confirmation Modal */}
       {mounted && deleteTarget && createPortal(

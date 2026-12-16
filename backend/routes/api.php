@@ -212,6 +212,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // PBI-21: CRUD Konten Statis
     Route::get('/pages', [StaticPageController::class, 'index']);
     Route::post('/pages', [StaticPageController::class, 'store']);
+    Route::get('/pages/{id}/revisions', [StaticPageController::class, 'revisions'])->whereNumber('id');
     Route::get('/pages/{id}', [StaticPageController::class, 'show'])->whereNumber('id');
     Route::put('/pages/{id}', [StaticPageController::class, 'update'])->whereNumber('id');
     Route::delete('/pages/{id}', [StaticPageController::class, 'destroy'])->whereNumber('id');

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\StaticPage;
+use App\Models\StaticPageRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +17,7 @@ class StaticPageController extends Controller
     public function publicIndex(): JsonResponse
     {
         $pages = StaticPage::query()
+            ->where('is_published', true)
             ->orderByDesc('is_mandatory')
             ->orderBy('id')
             ->get(['id', 'title', 'slug', 'is_mandatory', 'updated_at']);
@@ -28,7 +31,9 @@ class StaticPageController extends Controller
     {
         $normalized = Str::slug($slug);
 
-        $page = StaticPage::where('slug', $normalized !== '' ? $normalized : $slug)->first();
+        $page = StaticPage::where('is_published', true)
+            ->where('slug', $normalized !== '' ? $normalized : $slug)
+            ->first();
 
         if (!$page) {
             return response()->json([
@@ -43,7 +48,9 @@ class StaticPageController extends Controller
 
     public function imageBySlug(string $slug)
     {
-        $page = StaticPage::where('slug', Str::slug($slug))->first();
+        $page = StaticPage::where('is_published', true)
+            ->where('slug', Str::slug($slug))
+            ->first();
 
         if (!$page || !$page->image_path || !Storage::disk('public')->exists($page->image_path)) {
             return response()->json([
@@ -74,7 +81,7 @@ class StaticPageController extends Controller
             });
         }
 
-        $pages = $query->get()->map(fn (StaticPage $page) => $this->formatPage($page));
+        $pages = $query->get()->map(fn (StaticPage $page) => $this->formatPage($page, true));
 
         return response()->json([
             'data' => $pages,
@@ -88,9 +95,11 @@ class StaticPageController extends Controller
             'slug'    => 'required|string|min:2|max:255',
             'content' => 'required|string|min:10',
             'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'status'  => 'nullable|in:draft,published',
         ]);
 
         $slug = Str::slug($validated['slug']);
+        $status = $validated['status'] ?? 'published';
 
         if ($slug === '') {
             throw ValidationException::withMessages([
@@ -104,22 +113,35 @@ class StaticPageController extends Controller
             ]);
         }
 
-        $page = StaticPage::create([
-            'user_id'      => $request->user()?->id,
-            'title'        => trim($validated['title']),
-            'slug'         => $slug,
-            'content'      => trim($validated['content']),
-            'is_mandatory' => false,
-            'image_path'   => $request->hasFile('image')
-                ? $request->file('image')->store('static-pages', 'public')
-                : null,
-        ]);
+        $title = trim($validated['title']);
+        $content = $this->sanitizeRichContent(trim($validated['content']));
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('static-pages', 'public')
+            : null;
+
+        $page = DB::transaction(function () use ($request, $title, $slug, $content, $imagePath, $status) {
+            $page = StaticPage::create([
+                'user_id'      => $request->user()?->id,
+                'title'        => $title,
+                'slug'         => $slug,
+                'content'      => $content,
+                'is_mandatory' => false,
+                'is_published' => $status === 'published',
+                'image_path'   => $imagePath,
+            ]);
+
+            $this->createRevision($page, $request, $title, $slug, $content, $imagePath, $status);
+
+            return $page;
+        });
 
         $page->load('user:id,name');
 
         return response()->json([
-            'message' => 'Halaman statis berhasil ditambahkan.',
-            'data'    => $this->formatPage($page),
+            'message' => $status === 'draft'
+                ? 'Draf halaman statis berhasil disimpan.'
+                : 'Halaman statis berhasil dipublikasikan.',
+            'data'    => $this->formatPage($page, true),
         ], 201);
     }
 
@@ -134,7 +156,7 @@ class StaticPageController extends Controller
         }
 
         return response()->json([
-            'data' => $this->formatPage($page),
+            'data' => $this->formatPage($page, true),
         ]);
     }
 
@@ -153,7 +175,10 @@ class StaticPageController extends Controller
             'slug'    => 'sometimes|required|string|min:2|max:255',
             'content' => 'sometimes|required|string|min:10',
             'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'status'  => 'nullable|in:draft,published',
         ]);
+
+        $status = $validated['status'] ?? 'published';
 
         if (array_key_exists('slug', $validated)) {
             $slug = Str::slug($validated['slug']);
@@ -183,24 +208,50 @@ class StaticPageController extends Controller
             $validated['title'] = trim($validated['title']);
         }
         if (array_key_exists('content', $validated)) {
-            $validated['content'] = trim($validated['content']);
+            $validated['content'] = $this->sanitizeRichContent(trim($validated['content']));
         }
 
-        unset($validated['image']);
-        $oldImagePath = $page->image_path;
+        $latestDraft = StaticPageRevision::where('static_page_id', $page->id)
+            ->where('status', 'draft')
+            ->orderByDesc('version')
+            ->first();
+        $imagePath = $latestDraft?->image_path ?? $page->image_path;
         if ($request->hasFile('image')) {
-            $validated['image_path'] = $request->file('image')->store('static-pages', 'public');
+            $imagePath = $request->file('image')->store('static-pages', 'public');
         }
 
-        $page->update($validated);
-        if ($request->hasFile('image') && $oldImagePath) {
-            Storage::disk('public')->delete($oldImagePath);
-        }
+        $title = $validated['title'] ?? $latestDraft?->title ?? $page->title;
+        $slug = $validated['slug'] ?? $latestDraft?->slug ?? $page->slug;
+        $content = $validated['content'] ?? $latestDraft?->content ?? $page->content;
+
+        DB::transaction(function () use ($page, $request, $title, $slug, $content, $imagePath, $status) {
+            $lockedPage = StaticPage::whereKey($page->id)->lockForUpdate()->firstOrFail();
+            StaticPageRevision::where('static_page_id', $lockedPage->id)
+                ->where('status', 'draft')
+                ->update(['status' => 'superseded']);
+            $this->createRevision($lockedPage, $request, $title, $slug, $content, $imagePath, $status);
+
+            if ($status === 'published') {
+                $lockedPage->update([
+                    'title' => $title,
+                    'slug' => $slug,
+                    'content' => $content,
+                    'image_path' => $imagePath,
+                    'is_published' => true,
+                ]);
+            } elseif (!$lockedPage->is_published) {
+                // Keep unpublished pages hidden until an explicit publish action.
+                $lockedPage->update(['is_published' => false]);
+            }
+        });
+
         $page->refresh()->load('user:id,name');
 
         return response()->json([
-            'message' => 'Halaman statis berhasil diperbarui.',
-            'data'    => $this->formatPage($page),
+            'message' => $status === 'draft'
+                ? 'Draf halaman statis berhasil disimpan.'
+                : 'Halaman statis berhasil dipublikasikan.',
+            'data'    => $this->formatPage($page, true),
         ]);
     }
 
@@ -220,28 +271,137 @@ class StaticPageController extends Controller
             ], 422);
         }
 
+        $imagePaths = StaticPageRevision::where('static_page_id', $page->id)
+            ->pluck('image_path')
+            ->push($page->image_path)
+            ->filter()
+            ->unique();
+
         $page->delete();
-        if ($page->image_path) {
-            Storage::disk('public')->delete($page->image_path);
-        }
+        Storage::disk('public')->delete($imagePaths->all());
 
         return response()->json([
             'message' => 'Halaman statis berhasil dihapus.',
         ]);
     }
 
-    private function formatPage(StaticPage $page): array
+    public function revisions(int $id): JsonResponse
     {
-        return [
+        $page = StaticPage::find($id);
+        if (!$page) {
+            return response()->json(['message' => 'Halaman statis tidak ditemukan.'], 404);
+        }
+
+        $revisions = StaticPageRevision::with('user:id,name')
+            ->where('static_page_id', $page->id)
+            ->orderByDesc('version')
+            ->get()
+            ->map(fn (StaticPageRevision $revision) => $this->formatRevision($revision));
+
+        return response()->json(['data' => $revisions]);
+    }
+
+    private function createRevision(
+        StaticPage $page,
+        Request $request,
+        string $title,
+        string $slug,
+        string $content,
+        ?string $imagePath,
+        string $status
+    ): StaticPageRevision {
+        $version = ((int) StaticPageRevision::where('static_page_id', $page->id)->max('version')) + 1;
+
+        return StaticPageRevision::create([
+            'static_page_id' => $page->id,
+            'user_id' => $request->user()?->id,
+            'version' => $version,
+            'title' => $title,
+            'slug' => $slug,
+            'content' => $content,
+            'image_path' => $imagePath,
+            'status' => $status === 'published' ? 'published' : 'draft',
+            'published_at' => $status === 'published' ? now() : null,
+        ]);
+    }
+
+    private function sanitizeRichContent(string $content): string
+    {
+        $allowedTags = '<p><div><br><strong><b><em><i><u><h2><h3><ul><ol><li><blockquote><a>';
+        $content = strip_tags($content, $allowedTags);
+
+        return preg_replace_callback(
+            '/<\s*(\/?)\s*([a-z0-9]+)\b([^>]*)>/i',
+            static function (array $match): string {
+                $tag = strtolower($match[2]);
+                $allowed = ['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a'];
+                if (!in_array($tag, $allowed, true)) {
+                    return '';
+                }
+
+                if ($match[1] === '/') {
+                    return in_array($tag, ['br'], true) ? '' : "</{$tag}>";
+                }
+
+                if ($tag !== 'a') {
+                    return "<{$tag}>";
+                }
+
+                if (preg_match('/href\s*=\s*(["\'])(.*?)\1/i', $match[3], $hrefMatch)) {
+                    $href = html_entity_decode($hrefMatch[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    $isSafeHref = preg_match('/^(https?:\/\/|mailto:|\/|#)/i', $href) === 1;
+                    if ($isSafeHref) {
+                        return '<a href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" rel="noopener noreferrer">';
+                    }
+                }
+
+                return '<a>';
+            },
+            $content
+        ) ?? '';
+    }
+
+    private function formatPage(StaticPage $page, bool $includeDraft = false): array
+    {
+        $formatted = [
             'id'           => $page->id,
             'title'        => $page->title,
             'slug'         => $page->slug,
-            'content'      => $page->content,
-            'image_url'    => $page->image_url,
+            'content'      => $this->sanitizeRichContent($page->content),
+            'image_url'    => $page->is_published ? $page->image_url : null,
             'is_mandatory' => (bool) $page->is_mandatory,
+            'is_published' => (bool) $page->is_published,
             'author'       => $page->user?->name,
             'created_at'   => $page->created_at?->toISOString(),
             'updated_at'   => $page->updated_at?->toISOString(),
+        ];
+
+        if ($includeDraft) {
+            $draft = StaticPageRevision::with('user:id,name')
+                ->where('static_page_id', $page->id)
+                ->where('status', 'draft')
+                ->orderByDesc('version')
+                ->first();
+
+            $formatted['draft_revision'] = $draft ? $this->formatRevision($draft) : null;
+        }
+
+        return $formatted;
+    }
+
+    private function formatRevision(StaticPageRevision $revision): array
+    {
+        return [
+            'id' => $revision->id,
+            'version' => $revision->version,
+            'title' => $revision->title,
+            'slug' => $revision->slug,
+            'content' => $this->sanitizeRichContent($revision->content),
+            'has_image' => (bool) $revision->image_path,
+            'status' => $revision->status,
+            'author' => $revision->user?->name,
+            'published_at' => $revision->published_at?->toISOString(),
+            'created_at' => $revision->created_at?->toISOString(),
         ];
     }
 }

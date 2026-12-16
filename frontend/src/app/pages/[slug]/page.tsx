@@ -24,6 +24,7 @@ export default function PublicStaticPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasRichContent = /<\/?(p|div|br|strong|b|em|i|u|h2|h3|ul|ol|li|blockquote|a)\b/i.test(page?.content ?? '');
 
   useEffect(() => {
     if (!slug) return;
@@ -205,13 +206,15 @@ export default function PublicStaticPage() {
             )}
             <div
               style={{
-                whiteSpace: 'pre-line',
+                whiteSpace: hasRichContent ? 'normal' : 'pre-line',
                 lineHeight: 1.85,
                 fontSize: '0.975rem',
                 color: 'var(--text)',
               }}
             >
-              {page.content}
+              {hasRichContent ? (
+                <div dangerouslySetInnerHTML={{ __html: page.content }} />
+              ) : page.content}
             </div>
           </article>
         </>
