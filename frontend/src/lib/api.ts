@@ -212,6 +212,12 @@ export const api = {
   // Testimoni / Cerita Keberhasilan (PBI 20)
   getTestimonials: () => request<TestimonialListResponse>('/testimonials', { cache: 'no-store' }),
 
+  // Halaman Statis (PBI 21)
+  getPublicStaticPages: () =>
+    request<{ data: StaticPageSummary[] }>('/pages', { cache: 'no-store' }),
+  getStaticPageBySlug: (slug: string) =>
+    request<{ data: StaticPage }>(`/pages/${encodeURIComponent(slug)}`, { cache: 'no-store' }),
+
   // Auth
   login: (email: string, password: string) =>
     request<{ user: User; token: string }>("/login", {
@@ -406,6 +412,24 @@ export const api = {
     }),
   emptyTestimonialTrash: () =>
     request<{ message: string; deleted_count: number }>('/staff/testimonials/trash', {
+      method: 'DELETE',
+    }),
+
+  // Admin Static Pages (PBI 21)
+  getAdminStaticPages: (params?: { search?: string }) =>
+    request<{ data: StaticPage[] }>('/admin/pages', { params, cache: 'no-store' }),
+  createStaticPage: (payload: StaticPagePayload) =>
+    request<{ message: string; data: StaticPage }>('/admin/pages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateStaticPage: (id: number, payload: Partial<StaticPagePayload>) =>
+    request<{ message: string; data: StaticPage }>(`/admin/pages/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteStaticPage: (id: number) =>
+    request<{ message: string }>(`/admin/pages/${id}`, {
       method: 'DELETE',
     }),
 
@@ -912,6 +936,31 @@ export type TestimonialPayload = {
   publish_at?: string;
   featured?: boolean;
   is_draft?: boolean;
+};
+
+export type StaticPageSummary = {
+  id: number;
+  title: string;
+  slug: string;
+  is_mandatory: boolean;
+  updated_at?: string | null;
+};
+
+export type StaticPage = {
+  id: number;
+  title: string;
+  slug: string;
+  content: string;
+  is_mandatory: boolean;
+  author?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type StaticPagePayload = {
+  title: string;
+  slug: string;
+  content: string;
 };
 
 export type SoalKuisInput = {

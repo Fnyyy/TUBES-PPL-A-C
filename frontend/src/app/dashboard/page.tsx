@@ -23,6 +23,7 @@ import {
 } from '@/components/Icons';
 import AnnouncementManager from '@/components/AnnouncementManager';
 import TestimonialManager from '@/components/TestimonialManager';
+import StaticPageManager from '@/components/StaticPageManager';
 
 const EMERGENCY_OVERDUE_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +41,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<'reports' | 'testimonials' | 'announcements'>('reports');
+  const [activeTab, setActiveTab] = useState<'reports' | 'testimonials' | 'announcements' | 'static-pages'>('reports');
   const [reports, setReports] = useState<DashboardReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<ReportSummary | null>(null);
@@ -647,20 +648,33 @@ export default function DashboardPage() {
           Cerita Pemulihan
         </button>
         {user?.role === "admin" && (
-          <button
-            type="button"
-            onClick={() => setActiveTab("announcements")}
-            className={`btn ${activeTab === "announcements" ? "btn-primary" : "btn-secondary"}`}
-            style={{ padding: "0.55rem 1.05rem", fontSize: "0.85rem" }}
-          >
-            <MegaphoneIcon size={16} />
-            Pengumuman &amp; Mitra
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveTab("announcements")}
+              className={`btn ${activeTab === "announcements" ? "btn-primary" : "btn-secondary"}`}
+              style={{ padding: "0.55rem 1.05rem", fontSize: "0.85rem" }}
+            >
+              <MegaphoneIcon size={16} />
+              Pengumuman &amp; Mitra
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("static-pages")}
+              className={`btn ${activeTab === "static-pages" ? "btn-primary" : "btn-secondary"}`}
+              style={{ padding: "0.55rem 1.05rem", fontSize: "0.85rem" }}
+            >
+              <FileTextIcon size={16} />
+              Halaman Statis
+            </button>
+          </>
         )}
       </div>
 
       {activeTab === "announcements" && user?.role === "admin" ? (
         <AnnouncementManager />
+      ) : activeTab === "static-pages" && user?.role === "admin" ? (
+        <StaticPageManager />
       ) : activeTab === 'testimonials' ? (
         <TestimonialManager />
       ) : (

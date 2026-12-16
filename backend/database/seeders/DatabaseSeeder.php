@@ -180,5 +180,8 @@ class DatabaseSeeder extends Seeder
 
         // Default FAQ & Knowledge Base (PBI 12)
         $this->call(FaqSeeder::class);
+
+        // Default Mandatory Static Pages (PBI 21)
+        $this->call(StaticPageSeeder::class);
     }
 }

@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SeverityLevelController;
 use App\Http\Controllers\Api\SoalKuisController;
+use App\Http\Controllers\Api\StaticPageController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TestimonialController;
 use App\Http\Middleware\SetTestimonialDatabaseTimezone;
@@ -39,6 +40,8 @@ Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/testimonials', [TestimonialController::class, 'publicIndex'])
     ->middleware(SetTestimonialDatabaseTimezone::class);
+Route::get('/pages', [StaticPageController::class, 'publicIndex']);
+Route::get('/pages/{slug}', [StaticPageController::class, 'showBySlug']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
@@ -204,6 +207,13 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     // PBI-06 (KAN-23): Kontak Darurat
     Route::apiResource('emergency-contacts', EmergencyContactController::class);
     Route::patch('/emergency-contacts/{emergencyContact}/toggle-status', [EmergencyContactController::class, 'toggleStatus']);
+
+    // PBI-21: CRUD Konten Statis
+    Route::get('/pages', [StaticPageController::class, 'index']);
+    Route::post('/pages', [StaticPageController::class, 'store']);
+    Route::get('/pages/{id}', [StaticPageController::class, 'show'])->whereNumber('id');
+    Route::put('/pages/{id}', [StaticPageController::class, 'update'])->whereNumber('id');
+    Route::delete('/pages/{id}', [StaticPageController::class, 'destroy'])->whereNumber('id');
 });
 
 // Admin & Staff FAQ Management (PBI-12)
