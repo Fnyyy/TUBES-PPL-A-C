@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StaticPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -40,6 +41,24 @@ class StaticPageController extends Controller
         ]);
     }
 
+    public function imageBySlug(string $slug)
+    {
+        $page = StaticPage::where('slug', Str::slug($slug))->first();
+
+        if (!$page || !$page->image_path || !Storage::disk('public')->exists($page->image_path)) {
+            return response()->json([
+                'message' => 'Gambar halaman tidak ditemukan.',
+            ], 404);
+        }
+
+        $path = Storage::disk('public')->path($page->image_path);
+
+        return response()->file($path, [
+            'Content-Type' => Storage::disk('public')->mimeType($page->image_path) ?? 'application/octet-stream',
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = StaticPage::with('user:id,name')
@@ -68,6 +87,7 @@ class StaticPageController extends Controller
             'title'   => 'required|string|min:2|max:255',
             'slug'    => 'required|string|min:2|max:255',
             'content' => 'required|string|min:10',
+            'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
         ]);
 
         $slug = Str::slug($validated['slug']);
@@ -90,6 +110,9 @@ class StaticPageController extends Controller
             'slug'         => $slug,
             'content'      => trim($validated['content']),
             'is_mandatory' => false,
+            'image_path'   => $request->hasFile('image')
+                ? $request->file('image')->store('static-pages', 'public')
+                : null,
         ]);
 
         $page->load('user:id,name');
@@ -129,6 +152,7 @@ class StaticPageController extends Controller
             'title'   => 'sometimes|required|string|min:2|max:255',
             'slug'    => 'sometimes|required|string|min:2|max:255',
             'content' => 'sometimes|required|string|min:10',
+            'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
         ]);
 
         if (array_key_exists('slug', $validated)) {
@@ -162,7 +186,16 @@ class StaticPageController extends Controller
             $validated['content'] = trim($validated['content']);
         }
 
+        unset($validated['image']);
+        $oldImagePath = $page->image_path;
+        if ($request->hasFile('image')) {
+            $validated['image_path'] = $request->file('image')->store('static-pages', 'public');
+        }
+
         $page->update($validated);
+        if ($request->hasFile('image') && $oldImagePath) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
         $page->refresh()->load('user:id,name');
 
         return response()->json([
@@ -188,6 +221,9 @@ class StaticPageController extends Controller
         }
 
         $page->delete();
+        if ($page->image_path) {
+            Storage::disk('public')->delete($page->image_path);
+        }
 
         return response()->json([
             'message' => 'Halaman statis berhasil dihapus.',
@@ -201,6 +237,7 @@ class StaticPageController extends Controller
             'title'        => $page->title,
             'slug'         => $page->slug,
             'content'      => $page->content,
+            'image_url'    => $page->image_url,
             'is_mandatory' => (bool) $page->is_mandatory,
             'author'       => $page->user?->name,
             'created_at'   => $page->created_at?->toISOString(),

@@ -27,6 +27,7 @@ import ArticleSection from '@/components/ArticleSection';
 import FaqSection from '@/components/reactbits/FaqSection';
 import EmergencyContactsWidget from '@/components/EmergencyContactsWidget';
 import TestimonialSection from '@/components/TestimonialSection';
+import StaticPagesSection from '@/components/StaticPagesSection';
 import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
 import type { RekomendasiKuis, SoalKuis, MoodOption } from '@/lib/api';
 
@@ -1396,6 +1397,8 @@ export default function HomePage() {
       <TestimonialSection />
 
       <EmergencyContactsWidget />
+
+      <StaticPagesSection />
 
       <FaqSection />
     </div>

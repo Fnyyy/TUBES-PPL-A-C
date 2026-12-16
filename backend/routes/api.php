@@ -41,6 +41,7 @@ Route::get('/announcements/active', [AnnouncementController::class, 'active']);
 Route::get('/testimonials', [TestimonialController::class, 'publicIndex'])
     ->middleware(SetTestimonialDatabaseTimezone::class);
 Route::get('/pages', [StaticPageController::class, 'publicIndex']);
+Route::get('/pages/{slug}/image', [StaticPageController::class, 'imageBySlug']);
 Route::get('/pages/{slug}', [StaticPageController::class, 'showBySlug']);
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);

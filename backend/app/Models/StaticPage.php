@@ -13,7 +13,10 @@ class StaticPage extends Model
         'slug',
         'content',
         'is_mandatory',
+        'image_path',
     ];
+
+    protected $appends = ['image_url'];
 
     protected $casts = [
         'is_mandatory' => 'boolean',
@@ -22,5 +25,12 @@ class StaticPage extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_path
+            ? '/api/pages/' . rawurlencode($this->slug) . '/image'
+            : null;
     }
 }

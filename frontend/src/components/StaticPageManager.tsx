@@ -52,6 +52,8 @@ export default function StaticPageManager() {
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [content, setContent] = useState('');
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -87,6 +89,17 @@ export default function StaticPageManager() {
     void loadPages('');
   }, []);
 
+  useEffect(() => {
+    if (!selectedImage) {
+      setImagePreview(null);
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(selectedImage);
+    setImagePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [selectedImage]);
+
   const debouncedSearch = useDebounce((q: string) => {
     void loadPages(q);
   }, 400);
@@ -102,6 +115,7 @@ export default function StaticPageManager() {
     setSlug('');
     setSlugTouched(false);
     setContent('');
+    setSelectedImage(null);
     setFormError(null);
     setFormOpen(true);
   };
@@ -112,6 +126,7 @@ export default function StaticPageManager() {
     setSlug(item.slug);
     setSlugTouched(true);
     setContent(item.content);
+    setSelectedImage(null);
     setFormError(null);
     setFormOpen(true);
   };
@@ -143,6 +158,7 @@ export default function StaticPageManager() {
       title: title.trim(),
       slug: normalizedSlug,
       content: content.trim(),
+      image: selectedImage,
     };
 
     try {
@@ -154,6 +170,7 @@ export default function StaticPageManager() {
         setFeedback({ type: 'success', message: res.message || 'Halaman statis berhasil ditambahkan.' });
       }
       setFormOpen(false);
+      setSelectedImage(null);
       await loadPages();
     } catch (err: unknown) {
       setFormError(extractApiError(err));
@@ -560,6 +577,35 @@ export default function StaticPageManager() {
                     ? 'Slug halaman wajib dikunci agar tautan sistem tetap valid.'
                     : `URL publik: /pages/${slugify(slug) || '...'}`}
                 </small>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="static-page-image">Gambar Halaman (Opsional)</label>
+                <input
+                  id="static-page-image"
+                  type="file"
+                  className="form-input"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => setSelectedImage(e.target.files?.[0] ?? null)}
+                />
+                <small style={{ display: 'block', color: 'var(--text-dim)', marginTop: '0.35rem', fontSize: '0.75rem' }}>
+                  PNG, JPG, atau WebP. Ukuran maksimal 2 MB.
+                </small>
+                {(imagePreview || editingItem?.image_url) && (
+                  <img
+                    src={imagePreview || editingItem?.image_url || ''}
+                    alt="Pratinjau gambar halaman"
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      maxHeight: '220px',
+                      objectFit: 'cover',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border)',
+                      marginTop: '0.75rem',
+                    }}
+                  />
+                )}
               </div>
 
               <div className="form-group" style={{ marginBottom: '1.5rem' }}>

@@ -9,6 +9,16 @@ export type ApiErrorBody = {
   errors?: Record<string, string | string[]>;
 };
 
+function staticPageFormData(payload: StaticPagePayload, method?: 'PUT'): FormData {
+  const formData = new FormData();
+  formData.append('title', payload.title);
+  formData.append('slug', payload.slug);
+  formData.append('content', payload.content);
+  if (payload.image) formData.append('image', payload.image);
+  if (method) formData.append('_method', method);
+  return formData;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -421,12 +431,12 @@ export const api = {
   createStaticPage: (payload: StaticPagePayload) =>
     request<{ message: string; data: StaticPage }>('/admin/pages', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: staticPageFormData(payload),
     }),
-  updateStaticPage: (id: number, payload: Partial<StaticPagePayload>) =>
+  updateStaticPage: (id: number, payload: StaticPagePayload) =>
     request<{ message: string; data: StaticPage }>(`/admin/pages/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload),
+      method: 'POST',
+      body: staticPageFormData(payload, 'PUT'),
     }),
   deleteStaticPage: (id: number) =>
     request<{ message: string }>(`/admin/pages/${id}`, {
@@ -951,6 +961,7 @@ export type StaticPage = {
   title: string;
   slug: string;
   content: string;
+  image_url?: string | null;
   is_mandatory: boolean;
   author?: string | null;
   created_at?: string | null;
@@ -961,6 +972,7 @@ export type StaticPagePayload = {
   title: string;
   slug: string;
   content: string;
+  image?: File | null;
 };
 
 export type SoalKuisInput = {

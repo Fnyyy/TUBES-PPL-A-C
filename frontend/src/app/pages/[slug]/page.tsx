@@ -189,6 +189,20 @@ export default function PublicStaticPage() {
               boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.06)',
             }}
           >
+            {page.image_url && (
+              <img
+                src={page.image_url}
+                alt={`Gambar ${page.title}`}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  maxHeight: '420px',
+                  objectFit: 'cover',
+                  borderRadius: '18px',
+                  marginBottom: '1.5rem',
+                }}
+              />
+            )}
             <div
               style={{
                 whiteSpace: 'pre-line',
