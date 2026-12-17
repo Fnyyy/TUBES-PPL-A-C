@@ -161,6 +161,32 @@ export const api = {
       body: JSON.stringify({ content }),
     }),
 
+  // [PBI-18 CRU] Booking Konseling (Publik & Staff)
+  getBookingMeta: () => request<BookingMetaResponse>('/counselors'),
+  createBooking: (data: CreateBookingPayload) =>
+    request<{ message: string; booking_id: number; booking_code: string; booking: CounselingBooking }>('/bookings', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  getPublicBookings: (params?: { codes?: string; code?: string; status?: string }) =>
+    request<{ data: CounselingBooking[] }>('/bookings', { params }),
+  trackBooking: (identifier: string) =>
+    request<{ booking: CounselingBooking }>(`/bookings/${encodeURIComponent(identifier)}`),
+  // [PBI-18 UPDATE Siswa] Ajukan pembatalan booking
+  cancelBooking: (identifier: string, reason?: string) =>
+    request<{ message: string; booking: CounselingBooking }>(`/bookings/${encodeURIComponent(identifier)}/cancel`, {
+      method: 'PUT',
+      body: JSON.stringify(reason ? { reason } : {}),
+    }),
+  getAdminBookings: (params?: { status?: string; search?: string; date?: string; page?: string }) =>
+    request<AdminBookingsResponse>('/admin/bookings', { params }),
+  // [PBI-18 UPDATE Staff] Konfirmasi, reschedule, tandai Selesai, atau batalkan
+  adminUpdateBooking: (id: number, data: UpdateBookingPayload) =>
+    request<{ message: string; booking: CounselingBooking }>(`/admin/bookings/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
   submitReport: (data: FormData) =>
     request<{ message: string; tracking_code: string }>("/reports", {
       method: "POST",
@@ -951,6 +977,90 @@ export type HasilKuisStatistik = {
 };
 
 // [PBI-16 CREATE] Tipe opsi mood dari DB
+// [PBI-17] Tipe catatan konseling
+export type CounselingAddendum = { content: string; added_by: string; added_at: string };
+
+export type CounselingNote = {
+  id: number;
+  record_code: string;
+  student_name: string;
+  session_date: string;
+  content: string;
+  addendums: CounselingAddendum[];
+  addendum_count: number;
+  author: string | null;
+  created_at: string;
+};
+
+export type Paginated<T> = {
+  data: T[];
+  current_page: number;
+  last_page: number;
+  total: number;
+};
+
+// [PBI-18] Tipe Booking Konseling
+export type BookingStatus = 'Menunggu' | 'Dikonfirmasi' | 'Selesai' | 'Dibatalkan';
+
+export type CounselorOption = {
+  id: number;
+  name: string;
+  role: string;
+};
+
+export type BookingMetaResponse = {
+  counselors: CounselorOption[];
+  session_modes: string[];
+  time_slots: string[];
+};
+
+export type CreateBookingPayload = {
+  student_name: string;
+  student_contact?: string;
+  session_mode: string;
+  preferred_counselor_id?: number | null;
+  requested_date: string;
+  requested_slot: string;
+  notes?: string;
+};
+
+export type CounselingBooking = {
+  id: number;
+  booking_code: string;
+  student_name: string;
+  student_contact: string | null;
+  session_mode: string;
+  preferred_counselor: string | null;
+  requested_date: string;
+  requested_slot: string;
+  notes: string | null;
+  status: BookingStatus;
+  confirmed_date: string | null;
+  confirmed_slot: string | null;
+  staff_notes: string | null;
+  handled_by: string | null;
+  created_at: string;
+};
+
+export type BookingCounts = {
+  all: number;
+  Menunggu: number;
+  Dikonfirmasi: number;
+  Selesai: number;
+  Dibatalkan: number;
+};
+
+export type AdminBookingsResponse = Paginated<CounselingBooking> & {
+  counts: BookingCounts;
+};
+
+export type UpdateBookingPayload = {
+  status: 'Dikonfirmasi' | 'Selesai' | 'Dibatalkan';
+  confirmed_date?: string | null;
+  confirmed_slot?: string | null;
+  staff_notes?: string | null;
+};
+
 export type MoodOption = {
   id: number;
   label: string;
@@ -979,28 +1089,6 @@ export type MoodTrendItem = {
 export type MoodStatsResponse = {
   summary: MoodStatItem[];
   trend: MoodTrendItem[];
-  total: number;
-};
-
-// [PBI-17] Tipe catatan konseling
-export type CounselingAddendum = { content: string; added_by: string; added_at: string };
-
-export type CounselingNote = {
-  id: number;
-  record_code: string;
-  student_name: string;
-  session_date: string;
-  content: string;
-  addendums: CounselingAddendum[];
-  addendum_count: number;
-  author: string | null;
-  created_at: string;
-};
-
-export type Paginated<T> = {
-  data: T[];
-  current_page: number;
-  last_page: number;
   total: number;
 };
 

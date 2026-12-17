@@ -39,7 +39,7 @@ export default function Navbar() {
     { href: '/', label: 'Beranda' },
     { href: '/#layanan', label: 'Layanan' },
     { href: '/#kategori', label: 'Kategori' },
-    { href: '/#panduan', label: 'Panduan' },
+    { href: '/konseling', label: 'Konseling' }, // [PBI-18]
     { href: '/track', label: 'Lacak Status' },
   ];
 

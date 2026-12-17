@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CounselingBookingController; // [PBI-18]
 use App\Http\Controllers\Api\CounselingNoteController; // [PBI-17]
 use App\Http\Controllers\Api\CounselorController;
 use App\Http\Controllers\Api\EmergencyContactController;
@@ -49,13 +50,19 @@ Route::get('/faqs', [FaqController::class, 'publicIndex']);
 Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
 Route::post('/mood-logs', [MoodController::class, 'log']);             // Log anonim setiap klik mood siswa
 
+// [PBI-18 CRU] Public counseling booking routes (siswa / pengguna umum)
+Route::get('/counselors', [CounselingBookingController::class, 'counselors']);
+Route::post('/bookings', [CounselingBookingController::class, 'store']);
+Route::get('/bookings', [CounselingBookingController::class, 'publicList']);
+Route::get('/bookings/{identifier}', [CounselingBookingController::class, 'show']);
+Route::put('/bookings/{identifier}/cancel', [CounselingBookingController::class, 'cancel']);
+
 // PBI-22: Pendaftaran Peer Supporter
 Route::post('/v1/peer-supporters', [PeerSupporterController::class, 'store']);
 
 // ==========================================
 // PROTECTED ROUTES
 // ==========================================
-
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
@@ -114,6 +121,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/counseling-notes/{counselingNote}', [CounselingNoteController::class, 'show']);
     Route::post('/counseling-notes/{counselingNote}/addendum', [CounselingNoteController::class, 'addendum']);
 
+    // [PBI-18 READ & UPDATE] Staff: daftar, status, konfirmasi & reschedule booking konseling
+    Route::get('/admin/bookings', [CounselingBookingController::class, 'index']);
+    Route::put('/admin/bookings/{counselingBooking}', [CounselingBookingController::class, 'update']);
     // CRUD soal kuis (PBI 13)
     Route::get('/admin/soal-kuis', [SoalKuisController::class, 'index']);
     Route::post('/admin/soal-kuis', [SoalKuisController::class, 'store']);

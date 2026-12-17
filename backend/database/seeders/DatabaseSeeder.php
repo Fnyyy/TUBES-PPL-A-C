@@ -180,5 +180,9 @@ class DatabaseSeeder extends Seeder
 
         // Default FAQ & Knowledge Base (PBI 12)
         $this->call(FaqSeeder::class);
+
+        // [PBI-16, 17, 18] Seed opsi mood default & data demo konseling
+        $this->call(MoodOptionSeeder::class);
+        $this->call(CounselingSeeder::class);
     }
 }
