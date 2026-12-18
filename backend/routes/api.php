@@ -195,7 +195,7 @@ Route::middleware('auth:sanctum')->group(function () {
 // Admin article management
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/articles', [ArticleController::class, 'store']);
-    Route::put('/articles/{id}', [ArticleController::class, 'update']);
+   Route::put('/articles/{article}', [ArticleController::class, 'update']);
     Route::delete('/articles/{article}', [ArticleController::class, 'destroy']);
 });
 

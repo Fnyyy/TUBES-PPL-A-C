@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FileTextIcon, SearchIcon } from "@/components/Icons";
 
+interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+}
 interface Article {
   id: number;
   title: string;
@@ -12,6 +17,7 @@ interface Article {
   content: string;
   image_path: string | null;
   image_url: string | null;
+  tags?: Tag[];
   created_at: string;
   updated_at: string;
 }
@@ -21,6 +27,7 @@ interface ArticleForm {
   excerpt: string;
   content: string;
   image_url: string;
+  tag_ids: number[];
 }
 
 const initialForm: ArticleForm = {
@@ -28,10 +35,14 @@ const initialForm: ArticleForm = {
   excerpt: "",
   content: "",
   image_url: "",
+  tag_ids: [],
 };
 
 export default function ArticlePage() {
   const router = useRouter();
+
+  // Daftar semua tag yang bisa dipilih
+  const [allTags, setAllTags] = useState<Tag[]>([]);
 
   // Data artikel
   const [articles, setArticles] = useState<Article[]>([]);
@@ -62,6 +73,7 @@ export default function ArticlePage() {
     }
 
     fetchArticles();
+    fetchTags();
   }, [router]);
 
   // READ: Mengambil daftar artikel dari backend
@@ -78,6 +90,17 @@ export default function ArticlePage() {
       setError("Gagal memuat artikel. Silakan coba lagi.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // READ: Mengambil daftar tag untuk pilihan di form
+  const fetchTags = async () => {
+    try {
+      const response = await api.getAdminTags();
+
+      setAllTags(response.data);
+    } catch (err) {
+      console.error("Gagal mengambil tag:", err);
     }
   };
 
@@ -99,6 +122,7 @@ export default function ArticlePage() {
       excerpt: article.excerpt,
       content: article.content,
       image_url: article.image_url || "",
+      tag_ids: article.tags?.map((tag) => tag.id) ?? [],
     });
 
     setError("");
@@ -124,6 +148,16 @@ export default function ArticlePage() {
     }));
   };
 
+  // Memilih atau membatalkan pilihan tag
+  const handleToggleTag = (tagId: number) => {
+    setArticleForm((prev) => ({
+      ...prev,
+      tag_ids: prev.tag_ids.includes(tagId)
+        ? prev.tag_ids.filter((id) => id !== tagId)
+        : [...prev.tag_ids, tagId],
+    }));
+  };
+
   // CREATE dan UPDATE: Menyimpan artikel ke backend
   const handleSaveArticle = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -137,78 +171,77 @@ export default function ArticlePage() {
       excerpt: articleForm.excerpt.trim(),
       content: articleForm.content.trim(),
       image_url: articleForm.image_url.trim() || null,
+      tags: articleForm.tag_ids,
     };
 
     try {
-  if (editingArticle) {
-    // UPDATE
-    await api.updateArticle(editingArticle.id, payload);
+      if (editingArticle) {
+        // UPDATE
+        await api.updateArticle(editingArticle.id, payload);
 
-    setSuccess("Artikel berhasil diperbarui!");
-  } else {
-    // CREATE
-    await api.createArticle(payload);
+        setSuccess("Artikel berhasil diperbarui!");
+      } else {
+        // CREATE
+        await api.createArticle(payload);
 
-    setSuccess("Artikel berhasil ditambahkan!");
-  }
+        setSuccess("Artikel berhasil ditambahkan!");
+      }
 
-  setShowModal(false);
-  setEditingArticle(null);
-  setArticleForm(initialForm);
+      setShowModal(false);
+      setEditingArticle(null);
+      setArticleForm(initialForm);
 
-  await fetchArticles();
-} catch (err: any) {
-  console.error("Gagal menyimpan artikel:", err);
+      await fetchArticles();
+    } catch (err: any) {
+      console.error("Gagal menyimpan artikel:", err);
 
-  const validationErrors = err.data?.errors;
+      const validationErrors = err.data?.errors;
 
-  if (validationErrors) {
-    const firstError = Object.values(validationErrors)
-      .flat()
-      .find((message) => typeof message === "string");
+      if (validationErrors) {
+        const firstError = Object.values(validationErrors)
+          .flat()
+          .find((message) => typeof message === "string");
 
-    setError(
-      typeof firstError === "string"
-        ? firstError
-        : "Data artikel tidak valid."
-    );
-  } else {
-    setError(
-      err.data?.message ||
-        "Gagal menyimpan artikel. Silakan coba lagi."
-    );
-  }
-} finally {
-  setSaving(false);
-}
+        setError(
+          typeof firstError === "string"
+            ? firstError
+            : "Data artikel tidak valid.",
+        );
+      } else {
+        setError(
+          err.data?.message || "Gagal menyimpan artikel. Silakan coba lagi.",
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   // DELETE: Menghapus artikel dari backend
   const handleDeleteArticle = async (id: number) => {
-  const confirmed = window.confirm(
-    "Apakah kamu yakin ingin menghapus artikel ini?"
-  );
-
-  if (!confirmed) return;
-
-  setError("");
-  setSuccess("");
-
-  try {
-    await api.deleteArticle(id);
-
-    setSuccess("Artikel berhasil dihapus!");
-
-    await fetchArticles();
-  } catch (err: any) {
-    console.error("Gagal menghapus artikel:", err);
-
-    setError(
-      err.data?.message ||
-        "Gagal menghapus artikel. Silakan coba lagi."
+    const confirmed = window.confirm(
+      "Apakah kamu yakin ingin menghapus artikel ini?",
     );
-  }
-};
+
+    if (!confirmed) return;
+
+    setError("");
+    setSuccess("");
+
+    try {
+      await api.deleteArticle(id);
+
+      setSuccess("Artikel berhasil dihapus!");
+
+      await fetchArticles();
+    } catch (err: any) {
+      console.error("Gagal menghapus artikel:", err);
+
+      setError(
+        err.data?.message || "Gagal menghapus artikel. Silakan coba lagi.",
+      );
+    }
+  };
 
   // Filter artikel berdasarkan judul
   const filteredArticles = useMemo(() => {
@@ -416,6 +449,7 @@ export default function ArticlePage() {
                 >
                   {[
                     "Judul Artikel",
+                    "Tag",
                     "Tanggal Dibuat",
                     "Terakhir Diperbarui",
                     "Aksi",
@@ -443,6 +477,7 @@ export default function ArticlePage() {
                       borderBottom: "1px solid var(--border)",
                     }}
                   >
+                    {/* Kolom Judul */}
                     <td
                       style={{
                         padding: "1rem",
@@ -462,6 +497,38 @@ export default function ArticlePage() {
                       </div>
                     </td>
 
+                    {/* Kolom Tag */}
+                    <td style={{ padding: "1rem", minWidth: "160px" }}>
+                      {article.tags?.length ? (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "0.35rem",
+                          }}
+                        >
+                          {article.tags.map((tag) => (
+                            <span
+                              key={tag.id}
+                              style={{
+                                fontSize: "0.7rem",
+                                padding: "0.2rem 0.55rem",
+                                borderRadius: "999px",
+                                background: "var(--bg-elevated)",
+                                color: "var(--text-muted)",
+                                border: "1px solid var(--border)",
+                              }}
+                            >
+                              {tag.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span style={{ color: "var(--text-dim)" }}>-</span>
+                      )}
+                    </td>
+
+                    {/* Kolom Tanggal Dibuat */}
                     <td
                       style={{
                         padding: "1rem",
@@ -472,6 +539,7 @@ export default function ArticlePage() {
                       {formatDate(article.created_at)}
                     </td>
 
+                    {/* Kolom Terakhir Diperbarui */}
                     <td
                       style={{
                         padding: "1rem",
@@ -482,6 +550,7 @@ export default function ArticlePage() {
                       {formatDate(article.updated_at)}
                     </td>
 
+                    {/* Kolom Aksi */}
                     <td
                       style={{
                         padding: "1rem",
@@ -640,6 +709,51 @@ export default function ArticlePage() {
                 style={{ marginBottom: "1.5rem" }}
               />
 
+              <label className="form-label">Tag Kategori (Opsional)</label>
+
+              {allTags.length === 0 ? (
+                <p
+                  style={{
+                    fontSize: "0.8rem",
+                    color: "var(--text-dim)",
+                    marginBottom: "1.5rem",
+                  }}
+                >
+                  Belum ada tag. Tambahkan dulu di halaman Manajemen Tag.
+                </p>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "0.5rem",
+                    marginBottom: "1.5rem",
+                  }}
+                >
+                  {allTags.map((tag) => {
+                    const selected = articleForm.tag_ids.includes(tag.id);
+
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        className={`btn ${selected ? "btn-primary" : "btn-secondary"}`}
+                        onClick={() => handleToggleTag(tag.id)}
+                        disabled={saving}
+                        aria-pressed={selected}
+                        style={{
+                          fontSize: "0.75rem",
+                          padding: "0.35rem 0.75rem",
+                        }}
+                      >
+                        {selected ? "✓ " : ""}
+                        {tag.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* FORM ACTIONS */}
               <div
                 style={{
@@ -675,4 +789,4 @@ export default function ArticlePage() {
       )}
     </div>
   );
-};
+}

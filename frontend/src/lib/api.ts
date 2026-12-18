@@ -115,6 +115,7 @@ export type ArticlePayload = {
   excerpt: string;
   content: string;
   image_url?: string | null;
+  tags?: number[];
 };
 
 export const api = {
@@ -888,6 +889,7 @@ export type Article = {
   image_url: string | null;
   created_at: string;
   updated_at: string;
+  tags?: Tag[];
 };
 
 export type User = {
