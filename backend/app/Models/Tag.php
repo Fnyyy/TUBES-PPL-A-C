@@ -17,11 +17,11 @@ class Tag extends Model
 
     public function articles(): MorphToMany
     {
-        return $this->morphedByMany(Article::class, 'taggable')->withTimestamps();
+        return $this->hasMany(Article::class);
     }
 
     public function faqs(): MorphToMany
     {
-        return $this->morphedByMany(Faq::class, 'taggable')->withTimestamps();
+        return $this->hasMany(Faq::class);
     }
 }

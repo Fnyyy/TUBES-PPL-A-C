@@ -17,4 +17,9 @@ class Article extends Model
             ? Storage::disk('public')->url($this->image_path)
             : null;
     }
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
 }
