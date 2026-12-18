@@ -15,10 +15,10 @@ const FILE_MAP: Record<string, string> = {
 
 export async function GET(
   request: NextRequest,
-  context: { params: Promise<{ filename: string }> | { filename: string } }
+  context: { params: Promise<{ filename: string }> }
 ) {
   try {
-    const resolvedParams = await Promise.resolve(context.params);
+    const resolvedParams = await context.params;
     const filename = resolvedParams?.filename || '';
     const targetFile = FILE_MAP[filename] || filename;
     const filePath = path.join(USER_UPLOADED_DIR, targetFile);

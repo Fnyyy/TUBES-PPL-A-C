@@ -85,14 +85,50 @@ export default function HomePage() {
     return () => clearTimeout(timeout);
   }, [charIndex, isDeleting, wordIndex]);
 
-  // Mood selector
-  const [selectedMood, setSelectedMood] = useState<string | null>(null);
-  const moodResponses: Record<string, string> = {
+  // [PBI-16 CREATE] Mood selector — dinamis dari DB
+  const [moodOptions, setMoodOptions] = useState<MoodOption[]>([]);
+  const [selectedMoodId, setSelectedMoodId] = useState<number | null>(null);
+  const [moodLogSent, setMoodLogSent] = useState(false);
+
+  // Pesan penguatan per label mood (fallback jika label cocok)
+  const moodMessages: Record<string, string> = {
     sedih: 'Perasaanmu valid. Kamu tidak harus memikul beban ini sendirian. Kami siap mendengarmu.',
     cemas: 'Tarik napas perlahan. Kamu berada di ruang yang aman dan rahasiamu terjaga sepenuhnya.',
     marah: 'Kemarahanmu adalah tanda batas dirimu terganggu. Salurkan melalui laporan resmi agar dapat ditindak.',
     baik: 'Senang mendengarnya. Terus saling jaga dan jadilah teman yang peduli bagi sesama di sekolah.',
   };
+
+  // [PBI-16 CREATE] Fetch opsi mood aktif dari API saat halaman dimuat
+  useEffect(() => {
+    api.getMoodOptions().then(setMoodOptions).catch(() => {
+      // Fallback hardcoded jika API belum aktif
+      setMoodOptions([
+        { id: 1, label: 'Sedih', emoji: '😢', color: '#3b82f6' },
+        { id: 2, label: 'Cemas', emoji: '😰', color: '#f59e0b' },
+        { id: 3, label: 'Marah', emoji: '😡', color: '#ef4444' },
+        { id: 4, label: 'Baik',  emoji: '😊', color: '#10b981' },
+      ]);
+    });
+  }, []);
+
+  // [PBI-16 CREATE] Handler klik mood: set pilihan + kirim log anonim ke backend
+  const handleMoodClick = async (option: MoodOption) => {
+    setSelectedMoodId(option.id);
+    setMoodLogSent(false);
+    try {
+      await api.logMood(option.id); // POST /api/mood-logs — anonim, tanpa user_id
+      setMoodLogSent(true);
+    } catch {
+      // Gagal log tidak menghentikan UX — tetap tampilkan pesan penguatan
+    }
+  };
+
+  const selectedMoodOption = moodOptions.find((m) => m.id === selectedMoodId);
+  const selectedMoodMessage =
+    selectedMoodOption
+      ? moodMessages[selectedMoodOption.label.toLowerCase()] ??
+        'Terima kasih sudah berbagi perasaanmu. Kamu tidak sendirian.'
+      : null;
 
   // Bullying screener quiz (soal ditarik dari endpoint publik PBI 13)
   const [quizQuestions, setQuizQuestions] = useState<QuizItem[]>(FALLBACK_QUIZ);
@@ -222,6 +258,8 @@ export default function HomePage() {
         }}
       >
         <BullyingIllustrationBackground variant="hero" />
+
+        <AnnouncementBanner />
 
         <div className="container" style={{ position: 'relative', zIndex: 2, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '3.5rem', alignItems: 'center' }}>
           <div>
@@ -365,30 +403,32 @@ export default function HomePage() {
                 </ScrollReveal>
 
                 <ScrollReveal delay={280} distance={18}>
+                  {/* [PBI-16 CREATE] Tombol mood dirender dari DB, bukan hardcoded */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.85rem', marginBottom: '1.5rem' }}>
-                    {[
-                      { key: 'sedih', label: '😢 Sedih' },
-                      { key: 'cemas', label: '😰 Cemas' },
-                      { key: 'marah', label: '😡 Marah' },
-                      { key: 'baik', label: '😊 Baik' },
-                    ].map((item) => (
+                    {moodOptions.length === 0 && (
+                      <p style={{ gridColumn: '1 / -1', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center', margin: 0 }}>
+                        Belum ada pilihan emosi yang tersedia saat ini.
+                      </p>
+                    )}
+                    {moodOptions.map((option) => (
                       <button
-                        key={item.key}
+                        key={option.id}
                         type="button"
-                        onClick={() => setSelectedMood(item.key)}
-                        className={selectedMood === item.key ? 'btn-pill-primary' : 'btn-pill-ghost'}
+                        onClick={() => handleMoodClick(option)} // [PBI-16 CREATE] log anonim on click
+                        className={selectedMoodId === option.id ? 'btn-pill-primary' : 'btn-pill-ghost'}
                         style={{ padding: '0.7rem 1rem', fontSize: '0.875rem', cursor: 'pointer' }}
                       >
-                        {item.label}
+                        {option.emoji} {option.label}
                       </button>
                     ))}
                   </div>
                 </ScrollReveal>
               </div>
 
-              {selectedMood && (
+              {/* [PBI-16 CREATE] Pesan penguatan muncul setelah mood diklik & log terkirim */}
+              {selectedMoodMessage && (
                 <div style={{ background: '#ffffff', border: '1px solid #bfdbfe', borderLeft: '4px solid var(--primary)', padding: '1rem 1.25rem', borderRadius: '18px', fontSize: '0.875rem', color: 'var(--text)', boxShadow: '0 4px 12px rgba(30, 58, 138, 0.06)' }}>
-                  {moodResponses[selectedMood]}
+                  {selectedMoodMessage}
                 </div>
               )}
             </SpotlightCard>
@@ -646,6 +686,9 @@ export default function HomePage() {
         </div>
         </div>
       </section>
+
+      {/* Berita / Artikel */}
+      <ArticleSection />
 
       {/* Emergency Crisis Hotlines */}
       <section style={{ position: 'relative', padding: '5rem 0', background: 'linear-gradient(180deg, #091225 0%, #172554 100%)' }}>

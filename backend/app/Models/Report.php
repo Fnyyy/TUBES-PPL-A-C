@@ -10,9 +10,17 @@ use Illuminate\Support\Str;
 class Report extends Model
 {
     protected $fillable = [
-        'category_id', 'severity', 'perpetrator_name',
-        'incident_date', 'incident_location', 'description',
-        'photo_path', 'tracking_code', 'status',
+        'category_id',
+        'source',
+        'institution_id',
+        'severity',
+        'perpetrator_name',
+        'incident_date',
+        'incident_location',
+        'description',
+        'photo_path',
+        'tracking_code',
+        'status',
     ];
 
     protected $casts = [
@@ -40,6 +48,11 @@ class Report extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class);
     }
 
     public function responses(): HasMany

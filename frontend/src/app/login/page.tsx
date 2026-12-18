@@ -26,11 +26,17 @@ export default function LoginPage() {
       router.push('/dashboard');
     } catch (err: unknown) {
       const apiErr = err as { status?: number; data?: { message?: string; errors?: Record<string, string[]> } };
-      const errorMessage =
-        apiErr?.data?.message ||
-        (apiErr?.data?.errors ? Object.values(apiErr.data.errors).flat()[0] : null) ||
-        'Kredensial login tidak valid. Pastikan email dan password terdaftar.';
-      setError(errorMessage);
+      if (apiErr?.status === 500) {
+        setError(apiErr?.data?.message || 'Server Error (500): Koneksi database gagal. Pastikan database MySQL di Laragon sudah aktif dan terminal Laravel telah direstart.');
+      } else if (!apiErr?.status || apiErr?.status === 504 || apiErr?.status === 502) {
+        setError('Gagal terhubung ke backend API. Pastikan "php artisan serve" sedang aktif di terminal.');
+      } else {
+        const errorMessage =
+          apiErr?.data?.message ||
+          (apiErr?.data?.errors ? Object.values(apiErr.data.errors).flat()[0] : null) ||
+          'Email atau password salah. Pastikan kredensial sesuai.';
+        setError(errorMessage);
+      }
     } finally {
       setLoading(false);
     }
@@ -69,7 +75,7 @@ export default function LoginPage() {
             <input
               type="email"
               className="form-input"
-              placeholder="bk@sekolah.sch.id"
+              placeholder="bk@sekolah.ac.id"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -98,8 +104,11 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)', textAlign: 'center', fontSize: '0.775rem', color: 'var(--text-dim)' }}>
-          Akun dibuat dan dikelola oleh administrator sekolah. Siswa dilarang mencoba mengakses portal ini.
+        <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          <div>Akun default petugas konseling:</div>
+          <div style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)', marginTop: '0.25rem', background: 'var(--primary-subtle)', padding: '0.35rem 0.5rem', borderRadius: '6px', display: 'inline-block' }}>
+            bk@sekolah.ac.id | password
+          </div>
         </div>
       </SpotlightCard>
     </div>
