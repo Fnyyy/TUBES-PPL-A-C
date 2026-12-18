@@ -9,6 +9,17 @@ export type ApiErrorBody = {
   errors?: Record<string, string | string[]>;
 };
 
+function staticPageFormData(payload: StaticPagePayload, method?: 'PUT'): FormData {
+  const formData = new FormData();
+  formData.append('title', payload.title);
+  formData.append('slug', payload.slug);
+  formData.append('content', payload.content);
+  if (payload.image) formData.append('image', payload.image);
+  formData.append('status', payload.status ?? 'published');
+  if (method) formData.append('_method', method);
+  return formData;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -238,6 +249,12 @@ export const api = {
   // Testimoni / Cerita Keberhasilan (PBI 20)
   getTestimonials: () => request<TestimonialListResponse>('/testimonials', { cache: 'no-store' }),
 
+  // Halaman Statis (PBI 21)
+  getPublicStaticPages: () =>
+    request<{ data: StaticPageSummary[] }>('/pages', { cache: 'no-store' }),
+  getStaticPageBySlug: (slug: string) =>
+    request<{ data: StaticPage }>(`/pages/${encodeURIComponent(slug)}`, { cache: 'no-store' }),
+
   // Auth
   login: (email: string, password: string) =>
     request<{ user: User; token: string }>("/login", {
@@ -432,6 +449,26 @@ export const api = {
     }),
   emptyTestimonialTrash: () =>
     request<{ message: string; deleted_count: number }>('/staff/testimonials/trash', {
+      method: 'DELETE',
+    }),
+
+  // Admin Static Pages (PBI 21)
+  getAdminStaticPages: (params?: { search?: string }) =>
+    request<{ data: StaticPage[] }>('/admin/pages', { params, cache: 'no-store' }),
+  createStaticPage: (payload: StaticPagePayload) =>
+    request<{ message: string; data: StaticPage }>('/admin/pages', {
+      method: 'POST',
+      body: staticPageFormData(payload),
+    }),
+  updateStaticPage: (id: number, payload: StaticPagePayload) =>
+    request<{ message: string; data: StaticPage }>(`/admin/pages/${id}`, {
+      method: 'POST',
+      body: staticPageFormData(payload, 'PUT'),
+    }),
+  getStaticPageRevisions: (id: number) =>
+    request<{ data: StaticPageRevision[] }>(`/admin/pages/${id}/revisions`, { cache: 'no-store' }),
+  deleteStaticPage: (id: number) =>
+    request<{ message: string }>(`/admin/pages/${id}`, {
       method: 'DELETE',
     }),
 
@@ -938,6 +975,49 @@ export type TestimonialPayload = {
   publish_at?: string;
   featured?: boolean;
   is_draft?: boolean;
+};
+
+export type StaticPageSummary = {
+  id: number;
+  title: string;
+  slug: string;
+  is_mandatory: boolean;
+  updated_at?: string | null;
+};
+
+export type StaticPage = {
+  id: number;
+  title: string;
+  slug: string;
+  content: string;
+  image_url?: string | null;
+  is_mandatory: boolean;
+  is_published: boolean;
+  draft_revision?: StaticPageRevision | null;
+  author?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type StaticPageRevision = {
+  id: number;
+  version: number;
+  title: string;
+  slug: string;
+  content: string;
+  has_image: boolean;
+  status: 'draft' | 'published' | 'superseded';
+  author?: string | null;
+  published_at?: string | null;
+  created_at?: string | null;
+};
+
+export type StaticPagePayload = {
+  title: string;
+  slug: string;
+  content: string;
+  image?: File | null;
+  status?: 'draft' | 'published';
 };
 
 export type SoalKuisInput = {
