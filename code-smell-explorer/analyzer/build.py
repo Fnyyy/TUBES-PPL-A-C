@@ -155,7 +155,7 @@ for s in SMELLS:
 meta = {
     "generated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
     "repo": SOURCE_REPO, "branch": SOURCE_BRANCH, "commit": SOURCE_COMMIT,
-    "documents": ["CONTROLLERS", "MODELS", "SUPPORT"],
+    "documents": ["PBI-RADIT", "PBI-13", "PBI-14", "PBI-15", "CONTROLLERS", "MODELS", "SUPPORT"],
     "priority_legend": {str(k): {"label": v[0], "meaning": v[1]} for k, v in PRIORITY_LEGEND.items()},
     "totals": tot, "priority_totals": {str(k): prio_tot.get(k, 0) for k in range(1, 6)},
     "thresholds": {"wmc": [20, 50], "cbo": [10, 20], "rfc": [50, 100], "dit": [3, 5], "noc": [5, 10],
