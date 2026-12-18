@@ -196,7 +196,7 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/articles', [ArticleController::class, 'store']);
     Route::put('/articles/{id}', [ArticleController::class, 'update']);
-    Route::delete('/articles/{id}', [ArticleController::class, 'destroy']);
+    Route::delete('/articles/{article}', [ArticleController::class, 'destroy']);
 });
 
 // Admin announcement & master data management [PBI-04, PBI-05, PBI-06]
