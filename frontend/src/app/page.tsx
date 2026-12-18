@@ -12,6 +12,7 @@ import {
   UsersIcon,
   AlertTriangleIcon,
   PhoneIcon,
+  CalendarIcon, // [PBI-18]
 } from '@/components/Icons';
 import SpotlightCard from '@/components/reactbits/SpotlightCard';
 import ShinyText from '@/components/reactbits/ShinyText';
@@ -28,6 +29,7 @@ import FaqSection from '@/components/reactbits/FaqSection';
 import EmergencyContactsWidget from '@/components/EmergencyContactsWidget';
 import TestimonialSection from '@/components/TestimonialSection';
 import StaticPagesSection from '@/components/StaticPagesSection';
+import CounselingCtaBanner from '@/components/CounselingCtaBanner'; // [PBI-18]
 import { api, KATEGORI_HASIL_OPTIONS } from '@/lib/api';
 import type { RekomendasiKuis, SoalKuis, MoodOption } from '@/lib/api';
 
@@ -764,6 +766,36 @@ export default function HomePage() {
                     }}
                   >
                     {selectedMoodMessage}
+                    <div
+                      style={{
+                        marginTop: "0.75rem",
+                        paddingTop: "0.7rem",
+                        borderTop: "1px solid #e2e8f0",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span style={{ fontSize: "0.775rem", color: "var(--text-muted)" }}>
+                        Ingin bercerita lebih lanjut secara privat?
+                      </span>
+                      <Link
+                        href="/konseling"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                          color: "var(--primary)",
+                        }}
+                      >
+                        <CalendarIcon size={14} aria-hidden="true" />
+                        Jadwalkan Sesi Konseling &rarr;
+                      </Link>
+                    </div>
                   </div>
                 )}
               </SpotlightCard>
@@ -1395,6 +1427,9 @@ export default function HomePage() {
 
       {/* Testimoni / Cerita Keberhasilan */}
       <TestimonialSection />
+
+      {/* [PBI-18] Section CTA Layanan Booking Konseling Privat */}
+      <CounselingCtaBanner />
 
       <EmergencyContactsWidget />
 

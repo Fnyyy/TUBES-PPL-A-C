@@ -183,5 +183,8 @@ class DatabaseSeeder extends Seeder
 
         // Default Mandatory Static Pages (PBI 21)
         $this->call(StaticPageSeeder::class);
+        // [PBI-16, 17, 18] Seed opsi mood default & data demo konseling
+        $this->call(MoodOptionSeeder::class);
+        $this->call(CounselingSeeder::class);
     }
 }
