@@ -18,8 +18,8 @@ class Article extends Model
             : null;
     }
 
-    public function category()
+    public function tags()
     {
-        return $this->belongsTo(Category::class);
+        return $this->morphToMany(Tag::class, 'taggable')->withTimestamps();
     }
 }

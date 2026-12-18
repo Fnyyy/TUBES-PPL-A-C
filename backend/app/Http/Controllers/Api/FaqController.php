@@ -16,13 +16,13 @@ class FaqController extends Controller
     public function publicIndex(Request $request): JsonResponse
     {
         $faqs = Faq::query()
+            ->with('tags:id,name,slug')
             ->where('is_active', true)
-            ->when($request->filled('category'), function ($query) use ($request) {
-                $query->where('category', $request->category);
-            })
+            ->when($request->filled('tag'), fn ($q) =>
+                $q->whereHas('tags', fn ($t) => $t->where('slug', $request->tag)))
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'question', 'answer', 'category', 'sort_order']);
+            ->get(['id', 'question', 'answer', 'sort_order']);
 
         return response()->json([
             'message' => 'Daftar FAQ berhasil diambil.',
@@ -69,10 +69,25 @@ class FaqController extends Controller
         $validated = $request->validate([
             'question'   => ['required', 'string', 'max:255'],
             'answer'     => ['required', 'string'],
-            'category'   => ['nullable', 'string', 'max:100'],
+            'tags'       => ['nullable', 'array'],
+            'tags.*'     => ['integer', 'exists:tags,id'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active'  => ['nullable', 'boolean'],
         ]);
+
+        $tagIds = $validated['tags'] ?? [];
+        unset($validated['tags']);
+
+        $validated['sort_order'] = $validated['sort_order'] ?? 0;
+        $validated['is_active']  = $validated['is_active'] ?? true;
+
+        $faq = Faq::create($validated);
+        $faq->tags()->sync($tagIds);
+
+        return response()->json([
+            'message' => 'FAQ berhasil ditambahkan.',
+            'data'    => $faq->load('tags:id,name,slug'),
+        ], 201);
 
         $validated['sort_order'] = $validated['sort_order'] ?? 0;
         $validated['is_active']  = $validated['is_active'] ?? true;
@@ -106,16 +121,24 @@ class FaqController extends Controller
         $validated = $request->validate([
             'question'   => ['sometimes', 'required', 'string', 'max:255'],
             'answer'     => ['sometimes', 'required', 'string'],
-            'category'   => ['sometimes', 'nullable', 'string', 'max:100'],
+            'tags'   => ['sometimes', 'nullable', 'array'],
+            'tags.*' => ['integer', 'exists:tags,id'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
             'is_active'  => ['sometimes', 'boolean'],
         ]);
 
+        $tagIds = $validated['tags'] ?? null;
+        unset($validated['tags']);
+
         $faq->update($validated);
+
+        if ($request->has('tags')) {
+            $faq->tags()->sync($tagIds ?? []);
+        }
 
         return response()->json([
             'message' => 'FAQ berhasil diperbarui.',
-            'data'    => $faq->fresh(),
+            'data'    => $faq->fresh()->load('tags:id,name,slug'),
         ]);
     }
 
@@ -130,5 +153,8 @@ class FaqController extends Controller
         return response()->json([
             'message' => 'FAQ berhasil dihapus.',
         ]);
+
+        $faq->tags()->detach();
+        $faq->delete();
     }
 }
