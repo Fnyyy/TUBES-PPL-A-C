@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api, Article } from "@/lib/api";
 import ScrollReveal from "@/components/reactbits/ScrollReveal";
-import SpotlightCard from "@/components/reactbits/SpotlightCard";
+import ArticleCard from "./ArticleCard";
+
+// Jumlah artikel yang ditampilkan di beranda
+const PREVIEW_COUNT = 3;
 
 export default function ArticleSection() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -11,7 +15,7 @@ export default function ArticleSection() {
 
   useEffect(() => {
     api
-      .getArticles()
+      .getArticles({ per_page: PREVIEW_COUNT })
       .then((res) => {
         setArticles(res.data);
         setMessage(res.data.length ? "" : "Belum ada artikel.");
@@ -66,69 +70,19 @@ export default function ArticleSection() {
           {articles.map((article, index) => (
             <div key={article.id} style={{ width: "100%", maxWidth: "340px" }}>
               <ScrollReveal delay={(index % 3) * 120} distance={30}>
-                <SpotlightCard
-                  spotlightColor="rgba(2, 132, 199, 0.15)"
-                  style={{
-                    padding: "2rem",
-                    borderRadius: "26px",
-                    border: "1px solid rgba(226, 232, 240, 0.9)",
-                    background: "#ffffff",
-                    boxShadow: "0 12px 32px -8px rgba(15, 23, 42, 0.08)",
-                  }}
-                >
-                  <span
-                    style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}
-                  >
-                    {new Date(article.created_at).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-                  <h3
-                    style={{
-                      fontSize: "1.15rem",
-                      fontWeight: 800,
-                      margin: "0.5rem 0",
-                    }}
-                  >
-                    {article.title}
-                  </h3>
-                  <p
-                    style={{
-                      fontSize: "0.875rem",
-                      color: "var(--text-muted)",
-                      lineHeight: 1.6,
-                      marginBottom: "1rem",
-                    }}
-                  >
-                    {article.excerpt}
-                  </p>
-                  <details style={{ fontSize: "0.875rem" }}>
-                    <summary
-                      style={{
-                        cursor: "pointer",
-                        color: "var(--primary)",
-                        fontWeight: 700,
-                      }}
-                    >
-                      Baca selengkapnya
-                    </summary>
-                    <p
-                      style={{
-                        whiteSpace: "pre-line",
-                        lineHeight: 1.7,
-                        marginTop: "0.75rem",
-                      }}
-                    >
-                      {article.content}
-                    </p>
-                  </details>
-                </SpotlightCard>
+                <ArticleCard article={article} />
               </ScrollReveal>
             </div>
           ))}
         </div>
+
+        {articles.length > 0 && (
+          <div style={{ marginTop: "2.5rem" }}>
+            <Link href="/artikel" className="btn btn-primary">
+              Tampilkan lebih banyak
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -10,16 +10,26 @@ use Illuminate\Support\Facades\Storage;
 
 class ArticleController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $articles = Article::orderByDesc('created_at')->paginate(9);
+        $articles = Article::with('tags:id,name,slug')
+            ->when($request->filled('tag'), fn ($q) =>
+                $q->whereHas('tags', fn ($t) => $t->where('slug', $request->tag)))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(fn ($w) => $w
+                    ->where('title', 'ilike', "%{$search}%")
+                    ->orWhere('excerpt', 'ilike', "%{$search}%"));
+            })
+            ->orderByDesc('created_at')
+            ->paginate(min($request->integer('per_page', 9), 50));
 
         return response()->json($articles);
     }
 
     public function show(Article $article): JsonResponse
     {
-        return response()->json($article);
+        return response()->json($article->load('tags:id,name,slug'));
     }
 
     public function store(Request $request): JsonResponse
@@ -29,19 +39,23 @@ class ArticleController extends Controller
             'excerpt' => 'required|string|max:255',
             'content' => 'required|string',
             'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'tags'    => 'nullable|array',
+            'tags.*'  => 'integer|exists:tags,id',
         ]);
 
         if ($request->hasFile('image')) {
             $validated['image_path'] = $request->file('image')->store('articles', 'public');
         }
 
-        unset($validated['image']);
+        $tagIds = $validated['tags'] ?? [];
+        unset($validated['image'], $validated['tags']);
 
         $article = Article::create($validated);
+        $article->tags()->sync($tagIds);
 
         return response()->json([
             'message' => 'Artikel berhasil dibuat.',
-            'article' => $article,
+            'article' => $article->load('tags:id,name,slug'),
         ], 201);
     }
 
@@ -52,6 +66,8 @@ class ArticleController extends Controller
             'excerpt' => 'sometimes|required|string|max:255',
             'content' => 'sometimes|required|string',
             'image'   => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'tags'    => 'sometimes|nullable|array',
+            'tags.*'  => 'integer|exists:tags,id',
         ]);
 
         if ($request->hasFile('image')) {
@@ -61,13 +77,19 @@ class ArticleController extends Controller
             $validated['image_path'] = $request->file('image')->store('articles', 'public');
         }
 
-        unset($validated['image']);
+        $tagIds = $validated['tags'] ?? [];
+        unset($validated['image'], $validated['tags']);
 
         $article->update($validated);
 
+        // Sync hanya jika field tags memang dikirim; kalau tidak, tag lama dibiarkan
+        if ($request->has('tags')) {
+            $article->tags()->sync($tagIds);
+        }
+
         return response()->json([
             'message' => 'Artikel berhasil diperbarui.',
-            'article' => $article->fresh(),
+            'article' => $article->fresh()->load('tags:id,name,slug'),
         ]);
     }
 
@@ -77,6 +99,7 @@ class ArticleController extends Controller
             Storage::disk('public')->delete($article->image_path);
         }
 
+        $article->tags()->detach();
         $article->delete();
 
         return response()->json(['message' => 'Artikel berhasil dihapus.']);

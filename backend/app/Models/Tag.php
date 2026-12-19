@@ -15,12 +15,12 @@ class Tag extends Model
         'slug',
     ];
 
-    public function articles(): MorphToMany
+    public function articles()
     {
         return $this->morphedByMany(Article::class, 'taggable')->withTimestamps();
     }
 
-    public function faqs(): MorphToMany
+    public function faqs()
     {
         return $this->morphedByMany(Faq::class, 'taggable')->withTimestamps();
     }

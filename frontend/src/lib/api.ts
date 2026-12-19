@@ -115,12 +115,15 @@ export type ArticlePayload = {
   excerpt: string;
   content: string;
   image_url?: string | null;
+  tags?: number[];
 };
 
 export const api = {
   // Public
   getCategories: () =>
-    request<{ data: { id: number; name: string; is_active?: boolean }[] }>("/categories"),
+    request<{ data: { id: number; name: string; is_active?: boolean }[] }>(
+      "/categories",
+    ),
 
   // [PBI-16 CREATE] Mood: ambil opsi aktif dari DB (dibutuhkan agar mood picker dinamis)
   getMoodOptions: () => request<MoodOption[]>("/mood-options"),
@@ -159,44 +162,75 @@ export const api = {
     request<MoodStatsResponse>("/admin/mood-stats", { params }),
 
   // [PBI-17 READ] Cari & baca riwayat catatan konseling
-  getCounselingNotes: (params?: { search?: string; date?: string; page?: string }) =>
-    request<Paginated<CounselingNote>>('/counseling-notes', { params }),
-  getCounselingNote: (id: number) => request<CounselingNote>(`/counseling-notes/${id}`),
+  getCounselingNotes: (params?: {
+    search?: string;
+    date?: string;
+    page?: string;
+  }) => request<Paginated<CounselingNote>>("/counseling-notes", { params }),
+  getCounselingNote: (id: number) =>
+    request<CounselingNote>(`/counseling-notes/${id}`),
   // [PBI-17 CREATE] Tambah catatan rahasia setelah sesi
-  createCounselingNote: (data: { student_name: string; session_date: string; content: string }) =>
-    request<CounselingNote>('/counseling-notes', { method: 'POST', body: JSON.stringify(data) }),
+  createCounselingNote: (data: {
+    student_name: string;
+    session_date: string;
+    content: string;
+  }) =>
+    request<CounselingNote>("/counseling-notes", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   // [PBI-17 UPDATE] Tambah addendum (append-only)
   addCounselingAddendum: (id: number, content: string) =>
     request<CounselingNote>(`/counseling-notes/${id}/addendum`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({ content }),
     }),
 
   // [PBI-18 CRU] Booking Konseling (Publik & Staff)
-  getBookingMeta: () => request<BookingMetaResponse>('/counselors'),
+  getBookingMeta: () => request<BookingMetaResponse>("/counselors"),
   createBooking: (data: CreateBookingPayload) =>
-    request<{ message: string; booking_id: number; booking_code: string; booking: CounselingBooking }>('/bookings', {
-      method: 'POST',
+    request<{
+      message: string;
+      booking_id: number;
+      booking_code: string;
+      booking: CounselingBooking;
+    }>("/bookings", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
-  getPublicBookings: (params?: { codes?: string; code?: string; status?: string }) =>
-    request<{ data: CounselingBooking[] }>('/bookings', { params }),
+  getPublicBookings: (params?: {
+    codes?: string;
+    code?: string;
+    status?: string;
+  }) => request<{ data: CounselingBooking[] }>("/bookings", { params }),
   trackBooking: (identifier: string) =>
-    request<{ booking: CounselingBooking }>(`/bookings/${encodeURIComponent(identifier)}`),
+    request<{ booking: CounselingBooking }>(
+      `/bookings/${encodeURIComponent(identifier)}`,
+    ),
   // [PBI-18 UPDATE Siswa] Ajukan pembatalan booking
   cancelBooking: (identifier: string, reason?: string) =>
-    request<{ message: string; booking: CounselingBooking }>(`/bookings/${encodeURIComponent(identifier)}/cancel`, {
-      method: 'PUT',
-      body: JSON.stringify(reason ? { reason } : {}),
-    }),
-  getAdminBookings: (params?: { status?: string; search?: string; date?: string; page?: string }) =>
-    request<AdminBookingsResponse>('/admin/bookings', { params }),
+    request<{ message: string; booking: CounselingBooking }>(
+      `/bookings/${encodeURIComponent(identifier)}/cancel`,
+      {
+        method: "PUT",
+        body: JSON.stringify(reason ? { reason } : {}),
+      },
+    ),
+  getAdminBookings: (params?: {
+    status?: string;
+    search?: string;
+    date?: string;
+    page?: string;
+  }) => request<AdminBookingsResponse>("/admin/bookings", { params }),
   // [PBI-18 UPDATE Staff] Konfirmasi, reschedule, tandai Selesai, atau batalkan
   adminUpdateBooking: (id: number, data: UpdateBookingPayload) =>
-    request<{ message: string; booking: CounselingBooking }>(`/admin/bookings/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
+    request<{ message: string; booking: CounselingBooking }>(
+      `/admin/bookings/${id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+      },
+    ),
 
   submitReport: (data: FormData) =>
     request<{ message: string; tracking_code: string }>("/reports", {
@@ -209,7 +243,24 @@ export const api = {
   getInstitutions: () =>
     request<{ data: PartnerInstitution[] }>("/institutions"),
 
-  getArticles: () => request<{ data: Article[]; total: number }>("/articles"),
+  getArticles: (
+    params: {
+      page?: number;
+      per_page?: number;
+      search?: string;
+      tag?: string;
+    } = {},
+  ) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== "") query.set(key, String(value));
+    });
+    const qs = query.toString();
+
+    return request<ArticleListResponse>(`/articles${qs ? `?${qs}` : ""}`);
+  },
+
+  getTags: () => request<{ data: Tag[] }>("/tags"),
 
   createArticle: (data: ArticlePayload) =>
     request<{ message: string; data: Article }>("/articles", {
@@ -247,13 +298,16 @@ export const api = {
     request<{ data: Announcement[] }>("/announcements/active"),
 
   // Testimoni / Cerita Keberhasilan (PBI 20)
-  getTestimonials: () => request<TestimonialListResponse>('/testimonials', { cache: 'no-store' }),
+  getTestimonials: () =>
+    request<TestimonialListResponse>("/testimonials", { cache: "no-store" }),
 
   // Halaman Statis (PBI 21)
   getPublicStaticPages: () =>
-    request<{ data: StaticPageSummary[] }>('/pages', { cache: 'no-store' }),
+    request<{ data: StaticPageSummary[] }>("/pages", { cache: "no-store" }),
   getStaticPageBySlug: (slug: string) =>
-    request<{ data: StaticPage }>(`/pages/${encodeURIComponent(slug)}`, { cache: 'no-store' }),
+    request<{ data: StaticPage }>(`/pages/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    }),
 
   // Auth
   login: (email: string, password: string) =>
@@ -424,52 +478,63 @@ export const api = {
 
   // Staff Testimonials (PBI 20)
   getStaffTestimonials: (params?: { search?: string; trash?: number }) =>
-    request<TestimonialListResponse>('/staff/testimonials', { params, cache: 'no-store' }),
+    request<TestimonialListResponse>("/staff/testimonials", {
+      params,
+      cache: "no-store",
+    }),
   createTestimonial: (payload: TestimonialPayload) =>
-    request<TestimonialMutationResponse>('/staff/testimonials', {
-      method: 'POST',
+    request<TestimonialMutationResponse>("/staff/testimonials", {
+      method: "POST",
       body: JSON.stringify(payload),
     }),
   updateTestimonial: (id: number, payload: Partial<TestimonialPayload>) =>
     request<TestimonialMutationResponse>(`/staff/testimonials/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(payload),
     }),
   deleteTestimonial: (id: number) =>
     request<{ message: string }>(`/staff/testimonials/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
   restoreTestimonial: (id: number) =>
     request<TestimonialMutationResponse>(`/staff/testimonials/${id}/restore`, {
-      method: 'POST',
+      method: "POST",
     }),
   permanentlyDeleteTestimonial: (id: number) =>
     request<{ message: string }>(`/staff/testimonials/${id}/permanent`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
   emptyTestimonialTrash: () =>
-    request<{ message: string; deleted_count: number }>('/staff/testimonials/trash', {
-      method: 'DELETE',
-    }),
+    request<{ message: string; deleted_count: number }>(
+      "/staff/testimonials/trash",
+      {
+        method: "DELETE",
+      },
+    ),
 
   // Admin Static Pages (PBI 21)
   getAdminStaticPages: (params?: { search?: string }) =>
-    request<{ data: StaticPage[] }>('/admin/pages', { params, cache: 'no-store' }),
+    request<{ data: StaticPage[] }>("/admin/pages", {
+      params,
+      cache: "no-store",
+    }),
   createStaticPage: (payload: StaticPagePayload) =>
-    request<{ message: string; data: StaticPage }>('/admin/pages', {
-      method: 'POST',
+    request<{ message: string; data: StaticPage }>("/admin/pages", {
+      method: "POST",
       body: staticPageFormData(payload),
     }),
   updateStaticPage: (id: number, payload: StaticPagePayload) =>
     request<{ message: string; data: StaticPage }>(`/admin/pages/${id}`, {
-      method: 'POST',
-      body: staticPageFormData(payload, 'PUT'),
+      method: "POST",
+      body: staticPageFormData(payload, "PUT"),
     }),
   getStaticPageRevisions: (id: number) =>
-    request<{ data: StaticPageRevision[] }>(`/admin/pages/${id}/revisions`, { cache: 'no-store' }),
+    request<{ data: StaticPageRevision[] }>(`/admin/pages/${id}/revisions`, {
+      cache: "no-store",
+    }),
   deleteStaticPage: (id: number) =>
     request<{ message: string }>(`/admin/pages/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
 
   // ==========================================
@@ -618,7 +683,7 @@ export const api = {
     request<{
       message: string;
       data: PeerSupporterPagination;
-    }>('/v1/peer-supporters', {
+    }>("/v1/peer-supporters", {
       params,
     }),
 
@@ -638,8 +703,8 @@ export const api = {
     request<{
       message: string;
       data: PeerSupporter;
-    }>('/v1/peer-supporters', {
-      method: 'POST',
+    }>("/v1/peer-supporters", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
 
@@ -651,28 +716,28 @@ export const api = {
       phone: string;
       institution: string;
       motivation: string;
-    }>
+    }>,
   ) =>
     request<{
       message: string;
       data: PeerSupporter;
     }>(`/v1/peer-supporters/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(data),
     }),
 
   updatePeerSupporterStatus: (
     id: number,
     data: {
-      verification_status?: 'pending' | 'verified' | 'rejected';
+      verification_status?: "pending" | "verified" | "rejected";
       is_active?: boolean;
-    }
+    },
   ) =>
     request<{
       message: string;
       data: PeerSupporter;
     }>(`/v1/peer-supporters/${id}/status`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify(data),
     }),
 
@@ -680,14 +745,14 @@ export const api = {
     request<{
       message: string;
     }>(`/v1/peer-supporters/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
 
   // ==========================================
   // PBI-12: FAQ & KNOWLEDGE BASE
   // ==========================================
   getFaqs: (params?: { category?: string }) =>
-    request<{ message: string; data: Faq[] }>('/faqs', { params }),
+    request<{ message: string; data: Faq[] }>("/faqs", { params }),
 
   getAdminFaqs: (params?: {
     search?: string;
@@ -696,46 +761,46 @@ export const api = {
     per_page?: number;
     page?: number;
   }) =>
-    request<{ message: string; data: PaginatedFaqs }>('/admin/faqs', {
+    request<{ message: string; data: PaginatedFaqs }>("/admin/faqs", {
       params,
-      cache: 'no-store',
+      cache: "no-store",
     }),
 
   createFaq: (data: FaqPayload) =>
-    request<{ message: string; data: Faq }>('/admin/faqs', {
-      method: 'POST',
+    request<{ message: string; data: Faq }>("/admin/faqs", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
 
   updateFaq: (id: number, data: Partial<FaqPayload>) =>
     request<{ message: string; data: Faq }>(`/admin/faqs/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(data),
     }),
 
   deleteFaq: (id: number) =>
-    request<{ message: string }>(`/admin/faqs/${id}`, { method: 'DELETE' }),
+    request<{ message: string }>(`/admin/faqs/${id}`, { method: "DELETE" }),
 
   // ==========================================
   // PBI-11: TAG ARTIKEL DAN FAQ
   // ==========================================
-  getAdminTags: () => request<{ data: Tag[] }>('/admin/tags'),
+  getAdminTags: () => request<{ data: Tag[] }>("/admin/tags"),
 
   createTag: (data: { name: string }) =>
-    request<{ message: string; data: Tag }>('/admin/tags', {
-      method: 'POST',
+    request<{ message: string; data: Tag }>("/admin/tags", {
+      method: "POST",
       body: JSON.stringify(data),
     }),
 
   updateTag: (id: number, data: { name: string }) =>
     request<{ message: string; data: Tag }>(`/admin/tags/${id}`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify(data),
     }),
 
   deleteTag: (id: number) =>
     request<{ message: string }>(`/admin/tags/${id}`, {
-      method: 'DELETE',
+      method: "DELETE",
     }),
 };
 
@@ -781,7 +846,7 @@ export type Faq = {
   id: number;
   question: string;
   answer: string;
-  category: string | null;
+  tags?: Tag[];
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -794,6 +859,7 @@ export type FaqPayload = {
   category?: string | null;
   sort_order?: number;
   is_active?: boolean;
+  tags?: number[];
 };
 
 export type PaginatedFaqs = {
@@ -810,6 +876,13 @@ export interface Tag {
   slug: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface ArticleListResponse {
+  data: Article[];
+  current_page: number;
+  last_page: number;
+  total: number;
 }
 
 export type DashboardReportFilters = {
@@ -888,6 +961,7 @@ export type Article = {
   image_url: string | null;
   created_at: string;
   updated_at: string;
+  tags?: Tag[];
 };
 
 export type User = {

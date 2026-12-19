@@ -9,7 +9,6 @@ class Faq extends Model
     protected $fillable = [
         'question',
         'answer',
-        'category',
         'sort_order',
         'is_active',
     ];
@@ -18,4 +17,9 @@ class Faq extends Model
         'is_active'  => 'boolean',
         'sort_order' => 'integer',
     ];
+
+    public function tags()
+    {
+        return $this->morphToMany(Tag::class, 'taggable')->withTimestamps();
+    }
 }

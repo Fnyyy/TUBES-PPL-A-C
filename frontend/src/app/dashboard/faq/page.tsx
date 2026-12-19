@@ -5,11 +5,17 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { FileTextIcon, SearchIcon } from "@/components/Icons";
 
+interface Tag {
+  id: number;
+  name: string;
+  slug: string;
+}
+
 interface Faq {
   id: number;
   question: string;
   answer: string;
-  category: string | null;
+  tags?: Tag[];
   sort_order: number;
   is_active: boolean;
   created_at: string;
@@ -19,7 +25,7 @@ interface Faq {
 interface FaqForm {
   question: string;
   answer: string;
-  category: string;
+  tag_ids: number[];
   sort_order: string;
   is_active: boolean;
 }
@@ -29,13 +35,16 @@ type StatusFilter = "all" | "active" | "inactive";
 const initialForm: FaqForm = {
   question: "",
   answer: "",
-  category: "",
+  tag_ids: [],
   sort_order: "0",
   is_active: true,
 };
 
 export default function FaqPage() {
   const router = useRouter();
+
+  // Daftar semua tag yang bisa dipilih
+  const [allTags, setAllTags] = useState<Tag[]>([]);
 
   // Data FAQ
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -68,6 +77,7 @@ export default function FaqPage() {
     }
 
     fetchFaqs();
+    fetchTags();
   }, [router]);
 
   // READ: Mengambil daftar FAQ dari backend
@@ -88,6 +98,16 @@ export default function FaqPage() {
       setError(getErrorMessage(err, "Gagal memuat FAQ. Silakan coba lagi."));
     } finally {
       setLoading(false);
+    }
+  };
+
+  // READ: Mengambil daftar tag untuk pilihan di form
+  const fetchTags = async () => {
+    try {
+      const response = await api.getAdminTags();
+      setAllTags(response.data);
+    } catch (err) {
+      console.error("Gagal mengambil tag:", err);
     }
   };
 
@@ -113,7 +133,7 @@ export default function FaqPage() {
     setFaqForm({
       question: faq.question,
       answer: faq.answer,
-      category: faq.category || "",
+      tag_ids: faq.tags?.map((tag) => tag.id) ?? [],
       sort_order: String(faq.sort_order),
       is_active: faq.is_active,
     });
@@ -141,6 +161,16 @@ export default function FaqPage() {
     setFaqForm((prev) => ({
       ...prev,
       [field]: value,
+    }));
+  };
+
+  // Memilih atau membatalkan pilihan tag
+  const handleToggleTag = (tagId: number) => {
+    setFaqForm((prev) => ({
+      ...prev,
+      tag_ids: prev.tag_ids.includes(tagId)
+        ? prev.tag_ids.filter((id) => id !== tagId)
+        : [...prev.tag_ids, tagId],
     }));
   };
 
@@ -172,7 +202,7 @@ export default function FaqPage() {
     const payload = {
       question: faqForm.question.trim(),
       answer: faqForm.answer.trim(),
-      category: faqForm.category.trim() || null,
+      tags: faqForm.tag_ids,
       sort_order: Number(faqForm.sort_order) || 0,
       is_active: faqForm.is_active,
     };
@@ -253,7 +283,7 @@ export default function FaqPage() {
     [faqs],
   );
 
-  // Filter FAQ berdasarkan pertanyaan/jawaban/kategori dan status
+  // Filter FAQ berdasarkan pertanyaan/jawaban/tag dan status
   const filteredFaqs = useMemo(() => {
     const keyword = faqSearch.toLowerCase();
 
@@ -267,7 +297,9 @@ export default function FaqPage() {
         (faq) =>
           faq.question.toLowerCase().includes(keyword) ||
           faq.answer.toLowerCase().includes(keyword) ||
-          (faq.category || "").toLowerCase().includes(keyword),
+          (faq.tags ?? []).some((tag) =>
+            tag.name.toLowerCase().includes(keyword),
+          ),
       )
       .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
   }, [faqs, faqSearch, statusFilter]);
@@ -400,7 +432,7 @@ export default function FaqPage() {
             <input
               type="text"
               className="form-input"
-              placeholder="Cari pertanyaan, jawaban, atau kategori..."
+              placeholder="Cari pertanyaan, jawaban, atau tag..."
               value={faqSearch}
               onChange={(e) => setFaqSearch(e.target.value)}
               style={{ paddingLeft: "2.5rem", fontSize: "0.85rem" }}
@@ -487,7 +519,7 @@ export default function FaqPage() {
                   {[
                     "Urutan",
                     "Pertanyaan",
-                    "Kategori",
+                    "Tag",
                     "Status",
                     "Terakhir Diperbarui",
                     "Aksi",
@@ -542,14 +574,35 @@ export default function FaqPage() {
                       </div>
                     </td>
 
-                    <td
-                      style={{
-                        padding: "1rem",
-                        whiteSpace: "nowrap",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      {faq.category || "-"}
+                    {/* Kolom Tag */}
+                    <td style={{ padding: "1rem", minWidth: "160px" }}>
+                      {faq.tags?.length ? (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "0.35rem",
+                          }}
+                        >
+                          {faq.tags.map((tag) => (
+                            <span
+                              key={tag.id}
+                              style={{
+                                fontSize: "0.7rem",
+                                padding: "0.2rem 0.55rem",
+                                borderRadius: "999px",
+                                background: "var(--bg-elevated)",
+                                color: "var(--text-muted)",
+                                border: "1px solid var(--border)",
+                              }}
+                            >
+                              {tag.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span style={{ color: "var(--text-dim)" }}>-</span>
+                      )}
                     </td>
 
                     <td style={{ padding: "1rem", whiteSpace: "nowrap" }}>
@@ -717,43 +770,61 @@ export default function FaqPage() {
                 style={{ marginBottom: "1rem" }}
               />
 
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "2fr 1fr",
-                  gap: "1rem",
-                  marginBottom: "1rem",
-                }}
-              >
-                <div>
-                  <label className="form-label">Kategori (Opsional)</label>
+              <label className="form-label">Urutan</label>
 
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Contoh: Pelaporan"
-                    value={faqForm.category}
-                    onChange={(e) =>
-                      handleFormChange("category", e.target.value)
-                    }
-                    maxLength={100}
-                  />
+              <input
+                type="number"
+                className="form-input"
+                min={0}
+                value={faqForm.sort_order}
+                onChange={(e) => handleFormChange("sort_order", e.target.value)}
+                style={{ marginBottom: "1rem", maxWidth: "160px" }}
+              />
+
+              <label className="form-label">Tag Kategori (Opsional)</label>
+
+              {allTags.length === 0 ? (
+                <p
+                  style={{
+                    fontSize: "0.8rem",
+                    color: "var(--text-dim)",
+                    marginBottom: "1.5rem",
+                  }}
+                >
+                  Belum ada tag. Tambahkan dulu di halaman Manajemen Tag.
+                </p>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "0.5rem",
+                    marginBottom: "1.5rem",
+                  }}
+                >
+                  {allTags.map((tag) => {
+                    const selected = faqForm.tag_ids.includes(tag.id);
+
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        className={`btn ${selected ? "btn-primary" : "btn-secondary"}`}
+                        onClick={() => handleToggleTag(tag.id)}
+                        disabled={saving}
+                        aria-pressed={selected}
+                        style={{
+                          fontSize: "0.75rem",
+                          padding: "0.35rem 0.75rem",
+                        }}
+                      >
+                        {selected ? "✓ " : ""}
+                        {tag.name}
+                      </button>
+                    );
+                  })}
                 </div>
-
-                <div>
-                  <label className="form-label">Urutan</label>
-
-                  <input
-                    type="number"
-                    className="form-input"
-                    min={0}
-                    value={faqForm.sort_order}
-                    onChange={(e) =>
-                      handleFormChange("sort_order", e.target.value)
-                    }
-                  />
-                </div>
-              </div>
+              )}
 
               <label
                 style={{

@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api, Faq } from "@/lib/api";
 import ScrollReveal from "@/components/reactbits/ScrollReveal";
-import SpotlightCard from "@/components/reactbits/SpotlightCard";
+import FaqCard from "@/components/FaqCard";
+
+// Jumlah FAQ yang ditampilkan di beranda
+const PREVIEW_COUNT = 6;
 
 export default function FaqSection() {
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -24,6 +28,8 @@ export default function FaqSection() {
   const toggle = (id: number) => {
     setOpenId((prev) => (prev === id ? null : id));
   };
+
+  const previewFaqs = faqs.slice(0, PREVIEW_COUNT);
 
   return (
     <section
@@ -78,7 +84,7 @@ export default function FaqSection() {
         )}
 
         {/* FAQ CARDS */}
-        {!loading && !error && faqs.length > 0 && (
+        {!loading && !error && previewFaqs.length > 0 && (
           <div
             style={{
               display: "grid",
@@ -87,134 +93,28 @@ export default function FaqSection() {
               textAlign: "left",
             }}
           >
-            {faqs.map((faq, index) => {
-              const isOpen = openId === faq.id;
+            {previewFaqs.map((faq, index) => (
+              <ScrollReveal
+                key={faq.id}
+                delay={Math.min(index, 5) * 60}
+                distance={20}
+              >
+                <FaqCard
+                  faq={faq}
+                  isOpen={openId === faq.id}
+                  onToggle={() => toggle(faq.id)}
+                />
+              </ScrollReveal>
+            ))}
+          </div>
+        )}
 
-              return (
-                <ScrollReveal
-                  key={faq.id}
-                  delay={Math.min(index, 5) * 60}
-                  distance={20}
-                >
-                  <SpotlightCard
-                    spotlightColor="rgba(2, 132, 199, 0.12)"
-                    style={{
-                      height: "100%",
-                      padding: "1.5rem",
-                      borderRadius: "20px",
-                      border: isOpen
-                        ? "1px solid rgba(2, 132, 199, 0.4)"
-                        : "1px solid rgba(226, 232, 240, 0.9)",
-                      background: "#ffffff",
-                      boxShadow: isOpen
-                        ? "0 16px 36px -12px rgba(2, 132, 199, 0.18)"
-                        : "0 8px 24px -10px rgba(15, 23, 42, 0.08)",
-                      transition: "all 0.25s ease",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggle(faq.id)}
-                      aria-expanded={isOpen}
-                      style={{
-                        width: "100%",
-                        padding: 0,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "flex-start",
-                        gap: "0.55rem",
-                        background: "transparent",
-                        border: "none",
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
-                    >
-                      {/* ICON */}
-                      <div
-                        style={{
-                          width: "2.5rem",
-                          height: "2.5rem",
-                          borderRadius: "12px",
-                          display: "grid",
-                          placeItems: "center",
-                          background: "rgba(2, 132, 199, 0.1)",
-                          color: "var(--primary)",
-                          fontSize: "1.1rem",
-                          fontWeight: 800,
-                        }}
-                      >
-                        ?
-                      </div>
-
-                      {/* CATEGORY */}
-                      {faq.category && (
-                        <span
-                          style={{
-                            fontSize: "0.7rem",
-                            fontWeight: 700,
-                            color: "var(--primary)",
-                            textTransform: "uppercase",
-                            letterSpacing: "0.05em",
-                          }}
-                        >
-                          {faq.category}
-                        </span>
-                      )}
-
-                      {/* QUESTION */}
-                      <span
-                        style={{
-                          fontSize: "1rem",
-                          fontWeight: 700,
-                          color: "var(--text)",
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        {faq.question}
-                      </span>
-
-                      {/* TOGGLE */}
-                      <span
-                        style={{
-                          marginTop: "0.25rem",
-                          fontSize: "0.8rem",
-                          fontWeight: 700,
-                          color: "var(--primary)",
-                        }}
-                      >
-                        {isOpen ? "Tutup jawaban −" : "Lihat jawaban +"}
-                      </span>
-                    </button>
-
-                    {/* ANSWER */}
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateRows: isOpen ? "1fr" : "0fr",
-                        transition: "grid-template-rows 0.3s ease",
-                      }}
-                    >
-                      <div style={{ overflow: "hidden" }}>
-                        <p
-                          style={{
-                            margin: 0,
-                            paddingTop: isOpen ? "1rem" : 0,
-                            fontSize: "0.9rem",
-                            color: "var(--text-muted)",
-                            lineHeight: 1.7,
-                            whiteSpace: "pre-line",
-                            opacity: isOpen ? 1 : 0,
-                            transition: "opacity 0.25s ease",
-                          }}
-                        >
-                          {faq.answer}
-                        </p>
-                      </div>
-                    </div>
-                  </SpotlightCard>
-                </ScrollReveal>
-              );
-            })}
+        {/* TOMBOL KE HALAMAN SEMUA FAQ */}
+        {!loading && !error && faqs.length > 0 && (
+          <div style={{ marginTop: "2.5rem" }}>
+            <Link href="/faq" className="btn btn-primary">
+              Tampilkan lebih banyak
+            </Link>
           </div>
         )}
       </div>
