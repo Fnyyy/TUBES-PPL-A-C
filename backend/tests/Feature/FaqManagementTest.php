@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Faq;
+use App\Models\Tag;
 use App\Models\User;
 use Database\Seeders\FaqSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,7 +29,6 @@ class FaqManagementTest extends TestCase
         Faq::create([
             'question'   => 'Pertanyaan Urutan Kedua',
             'answer'     => 'Jawaban urutan kedua yang aktif.',
-            'category'   => 'Alur Pelaporan',
             'sort_order' => 20,
             'is_active'  => true,
         ]);
@@ -36,7 +36,6 @@ class FaqManagementTest extends TestCase
         Faq::create([
             'question'   => 'Pertanyaan Nonaktif',
             'answer'     => 'Jawaban ini tidak boleh muncul di publik.',
-            'category'   => 'Internal',
             'sort_order' => 1,
             'is_active'  => false,
         ]);
@@ -44,7 +43,6 @@ class FaqManagementTest extends TestCase
         Faq::create([
             'question'   => 'Pertanyaan Urutan Pertama',
             'answer'     => 'Jawaban urutan pertama yang aktif.',
-            'category'   => 'Privasi & Keamanan',
             'sort_order' => 10,
             'is_active'  => true,
         ]);
@@ -57,29 +55,31 @@ class FaqManagementTest extends TestCase
             ->assertJsonPath('data.1.question', 'Pertanyaan Urutan Kedua');
     }
 
-    public function test_public_endpoint_can_filter_faqs_by_category(): void
+    public function test_public_endpoint_can_filter_faqs_by_tag(): void
     {
+        $privasi = Tag::create(['name' => 'Privasi & Keamanan', 'slug' => 'privasi-keamanan']);
+        $alur    = Tag::create(['name' => 'Alur Pelaporan', 'slug' => 'alur-pelaporan']);
+
         Faq::create([
             'question'   => 'Apakah laporan anonim aman?',
             'answer'     => 'Sangat aman tanpa menyimpan identitas pelapor.',
-            'category'   => 'Privasi & Keamanan',
             'sort_order' => 1,
             'is_active'  => true,
-        ]);
+        ])->tags()->sync([$privasi->id]);
 
         Faq::create([
             'question'   => 'Bagaimana melacak kode tiket?',
             'answer'     => 'Gunakan halaman Lacak Tiket 6 karakter.',
-            'category'   => 'Alur Pelaporan',
             'sort_order' => 2,
             'is_active'  => true,
-        ]);
+        ])->tags()->sync([$alur->id]);
 
-        $response = $this->getJson('/api/faqs?category=' . urlencode('Privasi & Keamanan'));
+        $response = $this->getJson('/api/faqs?tag=privasi-keamanan');
 
         $response->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.category', 'Privasi & Keamanan');
+            ->assertJsonPath('data.0.question', 'Apakah laporan anonim aman?')
+            ->assertJsonPath('data.0.tags.0.name', 'Privasi & Keamanan');
     }
 
     public function test_unauthenticated_user_cannot_access_admin_faq_endpoints(): void
@@ -87,7 +87,6 @@ class FaqManagementTest extends TestCase
         $faq = Faq::create([
             'question'   => 'FAQ Uji Autentikasi',
             'answer'     => 'Jawaban uji autentikasi.',
-            'category'   => 'Umum',
             'sort_order' => 1,
             'is_active'  => true,
         ]);
@@ -107,7 +106,6 @@ class FaqManagementTest extends TestCase
         Faq::create([
             'question'   => 'Apakah identitas pelapor dirahasiakan?',
             'answer'     => 'Identitas pelapor dijaga ketat oleh sistem.',
-            'category'   => 'Privasi',
             'sort_order' => 1,
             'is_active'  => true,
         ]);
@@ -115,7 +113,6 @@ class FaqManagementTest extends TestCase
         Faq::create([
             'question'   => 'Arsip kebijakan lama sekolah mitra',
             'answer'     => 'Dokumen internal yang sedang dinonaktifkan.',
-            'category'   => 'Kemitraan',
             'sort_order' => 2,
             'is_active'  => false,
         ]);
@@ -148,7 +145,6 @@ class FaqManagementTest extends TestCase
         $createRes = $this->postJson('/api/admin/faqs', [
             'question'   => 'Berapa batas ukuran lampiran bukti laporan?',
             'answer'     => 'Maksimal 5 MB untuk format JPG, PNG, WebP, atau PDF.',
-            'category'   => 'Bukti & Pendampingan',
             'sort_order' => 4,
             'is_active'  => true,
         ]);
@@ -196,9 +192,11 @@ class FaqManagementTest extends TestCase
     {
         $this->seed(FaqSeeder::class);
         $this->assertSame(3, Faq::count());
+        $this->assertSame(3, Faq::has('tags')->count());
 
-        // Menjalankan ulang seeder tidak menggandakan baris
+        // Menjalankan ulang seeder tidak menggandakan baris maupun tag
         $this->seed(FaqSeeder::class);
         $this->assertSame(3, Faq::count());
+        $this->assertSame(3, Tag::whereHas('faqs')->count());
     }
 }

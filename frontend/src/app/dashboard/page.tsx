@@ -1703,7 +1703,10 @@ export default function DashboardPage() {
                         marginTop: "auto",
                       }}
                     >
-                      {faq.category || "Tanpa kategori"} &middot; #
+                      {faq.tags && faq.tags.length > 0
+                        ? faq.tags.map((tag) => tag.name).join(", ")
+                        : "Tanpa tag"}{" "}
+                      &middot; #
                       {faq.sort_order}
                     </span>
                   </div>
