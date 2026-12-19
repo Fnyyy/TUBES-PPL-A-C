@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const USER_UPLOADED_DIR = 'C:\\Users\\MUHAMMAD RADITYA\\.gemini\\antigravity-ide\\brain\\a0f10eab-362f-48ea-8fdf-1dba62dbd7e5\\.user_uploaded';
 
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       }
       fs.writeFileSync(path.join(publicDir, 'slide2-target.jpg'), fs.readFileSync(path.join(USER_UPLOADED_DIR, 'media_1791724391901.jpg')));
       fs.writeFileSync(path.join(publicDir, 'slide3-curled.jpg'), fs.readFileSync(path.join(USER_UPLOADED_DIR, 'media_1791664508985.jpg')));
-    } catch (e) {
+    } catch {
       // ignore
     }
 
@@ -45,7 +45,8 @@ export async function GET(request: NextRequest) {
         'Cache-Control': 'public, max-age=86400',
       },
     });
-  } catch (err: any) {
-    return new NextResponse(`Error: ${err?.message}`, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return new NextResponse(`Error: ${message}`, { status: 500 });
   }
 }

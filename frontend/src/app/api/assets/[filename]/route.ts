@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const USER_UPLOADED_DIR = 'C:\\Users\\MUHAMMAD RADITYA\\.gemini\\antigravity-ide\\brain\\a0f10eab-362f-48ea-8fdf-1dba62dbd7e5\\.user_uploaded';
 
@@ -14,7 +14,7 @@ const FILE_MAP: Record<string, string> = {
 };
 
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   context: { params: Promise<{ filename: string }> }
 ) {
   try {
@@ -51,7 +51,7 @@ export async function GET(
         'Cache-Control': 'public, max-age=86400, stale-while-revalidate=43200',
       },
     });
-  } catch (error) {
+  } catch {
     return new NextResponse('Internal error', { status: 500 });
   }
 }
