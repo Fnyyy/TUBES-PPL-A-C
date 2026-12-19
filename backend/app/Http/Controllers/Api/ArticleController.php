@@ -15,8 +15,14 @@ class ArticleController extends Controller
         $articles = Article::with('tags:id,name,slug')
             ->when($request->filled('tag'), fn ($q) =>
                 $q->whereHas('tags', fn ($t) => $t->where('slug', $request->tag)))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(fn ($w) => $w
+                    ->where('title', 'ilike', "%{$search}%")
+                    ->orWhere('excerpt', 'ilike', "%{$search}%"));
+            })
             ->orderByDesc('created_at')
-            ->paginate(9);
+            ->paginate(min($request->integer('per_page', 9), 50));
 
         return response()->json($articles);
     }
