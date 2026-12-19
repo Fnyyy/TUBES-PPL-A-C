@@ -846,7 +846,7 @@ export type Faq = {
   id: number;
   question: string;
   answer: string;
-  category: string | null;
+  tags?: Tag[];
   sort_order: number;
   is_active: boolean;
   created_at: string;
