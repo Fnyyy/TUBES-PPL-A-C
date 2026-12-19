@@ -31,63 +31,81 @@ class EmergencyContact extends Model
         'tel_link',
     ];
 
+    private const DEFAULT_OPERATIONAL_HOURS = '24 Jam';
+
     protected static function boot(): void
     {
         parent::boot();
 
-        static::creating(function (EmergencyContact $contact) {
-            if (!empty($contact->institution_name)) {
-                $contact->institution_name = trim((string) $contact->institution_name);
-            }
+        static::creating(fn (EmergencyContact $contact) => $contact->prepareForCreate());
+        static::updating(fn (EmergencyContact $contact) => $contact->prepareForUpdate());
+    }
 
-            if (!empty($contact->phone_number)) {
-                $contact->phone_number = static::normalizePhone((string) $contact->phone_number);
-            }
+    private function prepareForCreate(): void
+    {
+        $this->normalizeTextFields(['institution_name', 'phone_number', 'operational_hours', 'description']);
 
-            if (is_null($contact->operational_hours) || trim((string) $contact->operational_hours) === '') {
-                $contact->operational_hours = '24 Jam';
-            } else {
-                $contact->operational_hours = trim((string) $contact->operational_hours);
-            }
+        if ($this->hasInvalidSortOrder()) {
+            $this->sort_order = (int) static::query()->max('sort_order') + 1;
+        }
 
-            if (!is_null($contact->description)) {
-                $trimmedDesc = trim((string) $contact->description);
-                $contact->description = $trimmedDesc !== '' ? $trimmedDesc : null;
-            }
+        $this->is_active ??= true;
+    }
 
-            if (is_null($contact->sort_order) || (int) $contact->sort_order < 1) {
-                $maxOrder = (int) static::query()->max('sort_order');
-                $contact->sort_order = $maxOrder > 0 ? $maxOrder + 1 : 1;
-            }
+    private function prepareForUpdate(): void
+    {
+        $dirtyFields = array_filter(
+            ['institution_name', 'phone_number', 'operational_hours', 'description'],
+            fn (string $field) => $this->isDirty($field)
+        );
 
-            if (is_null($contact->is_active)) {
-                $contact->is_active = true;
-            }
-        });
+        $this->normalizeTextFields($dirtyFields);
 
-        static::updating(function (EmergencyContact $contact) {
-            if ($contact->isDirty('institution_name') && !empty($contact->institution_name)) {
-                $contact->institution_name = trim((string) $contact->institution_name);
-            }
+        if ($this->isDirty('sort_order') && $this->hasInvalidSortOrder()) {
+            $this->sort_order = 1;
+        }
+    }
 
-            if ($contact->isDirty('phone_number') && !empty($contact->phone_number)) {
-                $contact->phone_number = static::normalizePhone((string) $contact->phone_number);
-            }
+    /**
+     * @param  array<int, string>  $fields
+     */
+    private function normalizeTextFields(array $fields): void
+    {
+        foreach ($fields as $field) {
+            match ($field) {
+                'institution_name'  => $this->normalizeInstitutionName(),
+                'phone_number'      => $this->normalizePhoneNumber(),
+                'operational_hours' => $this->operational_hours = static::trimOrNull($this->operational_hours)
+                    ?? self::DEFAULT_OPERATIONAL_HOURS,
+                'description'       => $this->description = static::trimOrNull($this->description),
+            };
+        }
+    }
 
-            if ($contact->isDirty('operational_hours')) {
-                $hours = trim((string) ($contact->operational_hours ?? ''));
-                $contact->operational_hours = $hours !== '' ? $hours : '24 Jam';
-            }
+    private function normalizeInstitutionName(): void
+    {
+        if (!empty($this->institution_name)) {
+            $this->institution_name = trim((string) $this->institution_name);
+        }
+    }
 
-            if ($contact->isDirty('description')) {
-                $desc = trim((string) ($contact->description ?? ''));
-                $contact->description = $desc !== '' ? $desc : null;
-            }
+    private function normalizePhoneNumber(): void
+    {
+        if (!empty($this->phone_number)) {
+            $this->phone_number = static::normalizePhone((string) $this->phone_number);
+        }
+    }
 
-            if ($contact->isDirty('sort_order') && (is_null($contact->sort_order) || (int) $contact->sort_order < 1)) {
-                $contact->sort_order = 1;
-            }
-        });
+    private function hasInvalidSortOrder(): bool
+    {
+        return is_null($this->sort_order) || (int) $this->sort_order < 1;
+    }
+
+    private static function trimOrNull(mixed $value): ?string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+
+        return $trimmed !== '' ? $trimmed : null;
     }
 
     public static function normalizePhone(string $rawPhone): string

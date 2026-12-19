@@ -16,35 +16,53 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Default staff users
-        $admin = User::firstOrCreate(
-            ['email' => 'bk@sekolah.ac.id'],
-            [
-                'name'     => 'Guru BK',
-                'password' => Hash::make('password'),
-                'role'     => 'admin',
-            ]
-        );
+        $admin = $this->seedStaffUsers();
 
-        User::firstOrCreate(
-            ['email' => 'bk@sekolah.sch.id'],
-            [
-                'name'     => 'Guru BK',
-                'password' => Hash::make('password'),
-                'role'     => 'admin',
-            ]
-        );
+        $this->seedCategories();
+        $this->seedAnnouncement($admin);
+        $this->seedTestimonials($admin);
+        $this->seedSoalKuis();
+        $this->seedRekomendasiKuis();
 
-        User::firstOrCreate(
-            ['email' => 'staff@sekolah.ac.id'],
-            [
-                'name'     => 'Staf Konseling',
-                'password' => Hash::make('password'),
-                'role'     => 'staff',
-            ]
-        );
+        // Default FAQ & Knowledge Base (PBI 12)
+        $this->call(FaqSeeder::class);
 
-        // Bullying categories
+        // Default Mandatory Static Pages (PBI 21)
+        $this->call(StaticPageSeeder::class);
+
+        // [PBI-16, 17, 18] Seed opsi mood default & data demo konseling
+        $this->call(MoodOptionSeeder::class);
+        $this->call(CounselingSeeder::class);
+    }
+
+    /** Default staff users; mengembalikan akun admin utama. */
+    private function seedStaffUsers(): User
+    {
+        $staffUsers = [
+            ['email' => 'bk@sekolah.ac.id', 'name' => 'Guru BK', 'role' => 'admin'],
+            ['email' => 'bk@sekolah.sch.id', 'name' => 'Guru BK', 'role' => 'admin'],
+            ['email' => 'staff@sekolah.ac.id', 'name' => 'Staf Konseling', 'role' => 'staff'],
+        ];
+
+        $created = [];
+
+        foreach ($staffUsers as $user) {
+            $created[] = User::firstOrCreate(
+                ['email' => $user['email']],
+                [
+                    'name'     => $user['name'],
+                    'password' => Hash::make('password'),
+                    'role'     => $user['role'],
+                ]
+            );
+        }
+
+        return $created[0];
+    }
+
+    /** Kategori perundungan. */
+    private function seedCategories(): void
+    {
         $categories = [
             'Perundungan Fisik',
             'Perundungan Verbal',
@@ -57,101 +75,107 @@ class DatabaseSeeder extends Seeder
         foreach ($categories as $name) {
             Category::firstOrCreate(['name' => $name]);
         }
+    }
 
-        // Default active public & partner announcement
-        if (Announcement::count() === 0) {
-            Announcement::create([
-                'user_id'      => $admin->id,
-                'title'        => 'Kampanye Pekan Sekolah Aman & Bebas Perundungan',
-                'content'      => 'Bersama Tim BK dan mitra konseling remaja, layanan pendampingan tatap muka dan pelaporan anonim dibuka penuh sepanjang pekan ini.',
-                'category'     => 'kampanye',
-                'partner_name' => 'Tim BK & Mitra Perlindungan Anak',
-                'start_date'   => now()->subDay()->toDateString(),
-                'end_date'     => now()->addDays(14)->toDateString(),
-                'is_active'    => true,
-            ]);
+    /** Default active public & partner announcement. */
+    private function seedAnnouncement(User $admin): void
+    {
+        if (Announcement::count() > 0) {
+            return;
         }
 
-        // Default published survivor testimonials (PBI 20)
-        if (Testimonial::count() === 0) {
-            $testimonials = [
-                [
-                    'user_id'      => $admin->id,
-                    'author_alias' => 'Siswa Anonim · Kelas XI',
-                    'content'      => 'Awalnya saya takut melapor karena pelaku berasal dari kelompok populer di sekolah. Melalui YouthHeal, laporan saya ditangani dengan sangat rahasia hingga saya bisa kembali belajar dengan tenang.',
-                    'published_at' => now()->subDays(10)->toDateString(),
-                ],
-                [
-                    'user_id'      => $admin->id,
-                    'author_alias' => 'Siswa SMP · Terlindungi',
-                    'content'      => 'Pendampingan konselor membuat saya sadar bahwa perundungan siber bukan kesalahan saya. Kode tiket rahasia sangat membantu memantau tindak lanjut tanpa identitas saya terbongkar.',
-                    'published_at' => now()->subDays(5)->toDateString(),
-                ],
-                [
-                    'user_id'      => $admin->id,
-                    'author_alias' => 'Alumni Sekolah Mitra',
-                    'content'      => 'Terima kasih kepada tim konseling yang mendengarkan dengan empati dan memediasi pihak sekolah secara adil. Sekarang saya lebih percaya diri untuk bersuara dan mendukung teman sebaya.',
-                    'published_at' => now()->subDays(2)->toDateString(),
-                ],
-            ];
+        Announcement::create([
+            'user_id'      => $admin->id,
+            'title'        => 'Kampanye Pekan Sekolah Aman & Bebas Perundungan',
+            'content'      => 'Bersama Tim BK dan mitra konseling remaja, layanan pendampingan tatap muka dan pelaporan anonim dibuka penuh sepanjang pekan ini.',
+            'category'     => 'kampanye',
+            'partner_name' => 'Tim BK & Mitra Perlindungan Anak',
+            'start_date'   => now()->subDay()->toDateString(),
+            'end_date'     => now()->addDays(14)->toDateString(),
+            'is_active'    => true,
+        ]);
+    }
 
-            foreach ($testimonials as $item) {
-                Testimonial::create($item);
-            }
+    /** Default published survivor testimonials (PBI 20). */
+    private function seedTestimonials(User $admin): void
+    {
+        if (Testimonial::count() > 0) {
+            return;
         }
 
-        // Soal kuis deteksi dini (PBI 13)
-        $soalKuis = [
+        $testimonials = [
             [
-                'pertanyaan' => 'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
-                'pilihan_a'  => 'Ya, Berulang',
-                'pilihan_b'  => 'Hanya Sekali / Tidak',
-                'bobot_a'    => 1,
-                'bobot_b'    => 0,
-                'urutan'     => 1,
+                'author_alias' => 'Siswa Anonim · Kelas XI',
+                'content'      => 'Awalnya saya takut melapor karena pelaku berasal dari kelompok populer di sekolah. Melalui YouthHeal, laporan saya ditangani dengan sangat rahasia hingga saya bisa kembali belajar dengan tenang.',
+                'published_at' => now()->subDays(10)->toDateString(),
             ],
             [
-                'pertanyaan' => 'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
-                'pilihan_a'  => 'Ya, Tetap Melanjutkan',
-                'pilihan_b'  => 'Tidak, Mereka Berhenti',
-                'bobot_a'    => 1,
-                'bobot_b'    => 0,
-                'urutan'     => 2,
+                'author_alias' => 'Siswa SMP · Terlindungi',
+                'content'      => 'Pendampingan konselor membuat saya sadar bahwa perundungan siber bukan kesalahan saya. Kode tiket rahasia sangat membantu memantau tindak lanjut tanpa identitas saya terbongkar.',
+                'published_at' => now()->subDays(5)->toDateString(),
             ],
             [
-                'pertanyaan' => 'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
-                'pilihan_a'  => 'Ya, Ada Ketimpangan',
-                'pilihan_b'  => 'Tidak, Hubungan Setara',
-                'bobot_a'    => 1,
-                'bobot_b'    => 0,
-                'urutan'     => 3,
-            ],
-            [
-                'pertanyaan' => 'Apakah kamu merasa takut atau cemas untuk pergi ke sekolah karena perlakuan ini?',
-                'pilihan_a'  => 'Ya, Sangat Mengganggu',
-                'pilihan_b'  => 'Tidak, Biasa Saja',
-                'bobot_a'    => 1,
-                'bobot_b'    => 0,
-                'urutan'     => 4,
-            ],
-            [
-                'pertanyaan' => 'Apakah perlakuan tersebut membuatmu kehilangan teman atau dijauhi lingkungan?',
-                'pilihan_a'  => 'Ya, Saya Dijauhi',
-                'pilihan_b'  => 'Tidak, Saya Tetap Punya Teman',
-                'bobot_a'    => 1,
-                'bobot_b'    => 0,
-                'urutan'     => 5,
+                'author_alias' => 'Alumni Sekolah Mitra',
+                'content'      => 'Terima kasih kepada tim konseling yang mendengarkan dengan empati dan memediasi pihak sekolah secara adil. Sekarang saya lebih percaya diri untuk bersuara dan mendukung teman sebaya.',
+                'published_at' => now()->subDays(2)->toDateString(),
             ],
         ];
 
-        foreach ($soalKuis as $soal) {
+        foreach ($testimonials as $item) {
+            Testimonial::create($item + ['user_id' => $admin->id]);
+        }
+    }
+
+    /** Soal kuis deteksi dini (PBI 13). */
+    private function seedSoalKuis(): void
+    {
+        $soalKuis = [
+            [
+                'Apakah perlakuan buruk atau ejekan tersebut terjadi secara berulang dan disengaja?',
+                'Ya, Berulang',
+                'Hanya Sekali / Tidak',
+            ],
+            [
+                'Ketika kamu meminta berhenti, apakah mereka justru melanjutkan atau menertawakanmu?',
+                'Ya, Tetap Melanjutkan',
+                'Tidak, Mereka Berhenti',
+            ],
+            [
+                'Apakah ada ketimpangan relasi atau kekuatan (senioritas, jumlah, atau dominasi)?',
+                'Ya, Ada Ketimpangan',
+                'Tidak, Hubungan Setara',
+            ],
+            [
+                'Apakah kamu merasa takut atau cemas untuk pergi ke sekolah karena perlakuan ini?',
+                'Ya, Sangat Mengganggu',
+                'Tidak, Biasa Saja',
+            ],
+            [
+                'Apakah perlakuan tersebut membuatmu kehilangan teman atau dijauhi lingkungan?',
+                'Ya, Saya Dijauhi',
+                'Tidak, Saya Tetap Punya Teman',
+            ],
+        ];
+
+        foreach ($soalKuis as $index => [$pertanyaan, $pilihanA, $pilihanB]) {
             SoalKuis::updateOrCreate(
-                ['pertanyaan' => $soal['pertanyaan']],
-                $soal + ['status' => 'aktif']
+                ['pertanyaan' => $pertanyaan],
+                [
+                    'pertanyaan' => $pertanyaan,
+                    'pilihan_a'  => $pilihanA,
+                    'pilihan_b'  => $pilihanB,
+                    'bobot_a'    => 1,
+                    'bobot_b'    => 0,
+                    'urutan'     => $index + 1,
+                    'status'     => 'aktif',
+                ]
             );
         }
+    }
 
-        // Pesan rekomendasi hasil kuis default (PBI 15)
+    /** Pesan rekomendasi hasil kuis default (PBI 15). */
+    private function seedRekomendasiKuis(): void
+    {
         $rekomendasiList = [
             [
                 'hasil'     => HasilKuis::KATEGORI_INDIKASI,
@@ -177,14 +201,5 @@ class DatabaseSeeder extends Seeder
                 $rek
             );
         }
-
-        // Default FAQ & Knowledge Base (PBI 12)
-        $this->call(FaqSeeder::class);
-
-        // Default Mandatory Static Pages (PBI 21)
-        $this->call(StaticPageSeeder::class);
-        // [PBI-16, 17, 18] Seed opsi mood default & data demo konseling
-        $this->call(MoodOptionSeeder::class);
-        $this->call(CounselingSeeder::class);
     }
 }
