@@ -1,0 +1,50 @@
+name: Code Smell Analysis
+
+on:
+  push:
+    branches:
+      - main
+      - "ariq/**"
+    paths:
+      - "backend/app/**"
+      - "code-smell-explorer/**"
+      - ".github/workflows/code-smell-analysis.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/app/**"
+      - "code-smell-explorer/**"
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Code Smell Explorer analyzer
+        run: |
+          python3 code-smell-explorer/analyzer/build.py | tee analysis-summary.txt
+
+      - name: Write workflow summary
+        run: |
+          {
+            echo "## Code Smell Explorer — YouthHeal (backend/app)"
+            echo '```'
+            cat analysis-summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Code Smell Explorer site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-smell-explorer-${{ github.sha }}
+          path: code-smell-explorer/
+          retention-days: 30
