@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\SafetyPlanController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\ArticleController;
@@ -32,29 +33,35 @@ use Illuminate\Support\Facades\Route;
 Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
 Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
+
 // Throttle membatasi spam laporan dan penebakan kode tiket 6 karakter.
 Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:20,1');
 Route::get('/reports/track/{code}', [ReportController::class, 'track'])->middleware('throttle:30,1');
-Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01: pilihan sekolah mitra
+
+Route::get('/institutions', [InstitutionController::class, 'publicIndex']); // PBI-01
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/emergency-contacts', [EmergencyContactController::class, 'index']);
 Route::get('/announcements/active', [AnnouncementController::class, 'active']);
+
 Route::get('/testimonials', [TestimonialController::class, 'publicIndex'])
     ->middleware(SetTestimonialDatabaseTimezone::class);
+
 Route::get('/pages', [StaticPageController::class, 'publicIndex']);
 Route::get('/pages/{slug}/image', [StaticPageController::class, 'imageBySlug']);
 Route::get('/pages/{slug}', [StaticPageController::class, 'showBySlug']);
+
 Route::get('/kuis/soal', [SoalKuisController::class, 'publicIndex']);
 Route::post('/kuis/submit', [HasilKuisController::class, 'submit']);
 Route::get('/rekomendasi-kuis', [RekomendasiKuisController::class, 'publicByHasil']);
+
 Route::get('/tags', [TagController::class, 'publicIndex']);
 Route::get('/faqs', [FaqController::class, 'publicIndex']);
 
 // [PBI-16 CREATE] Public mood routes
-Route::get('/mood-options', [MoodController::class, 'publicIndex']);   // Ambil opsi aktif untuk beranda
-Route::post('/mood-logs', [MoodController::class, 'log']);             // Log anonim setiap klik mood siswa
+Route::get('/mood-options', [MoodController::class, 'publicIndex']);
+Route::post('/mood-logs', [MoodController::class, 'log']);
 
-// [PBI-18 CRU] Public counseling booking routes (siswa / pengguna umum)
+// [PBI-18 CRU] Public counseling booking routes
 Route::get('/counselors', [CounselingBookingController::class, 'counselors']);
 Route::post('/bookings', [CounselingBookingController::class, 'store']);
 Route::get('/bookings', [CounselingBookingController::class, 'publicList']);
@@ -65,9 +72,31 @@ Route::put('/bookings/{identifier}/cancel', [CounselingBookingController::class,
 Route::post('/v1/peer-supporters', [PeerSupporterController::class, 'store']);
 
 // ==========================================
+// PBI-23 (KAN-20): CRUD SAFETY PLAN
+// ==========================================
+
+// Membuat rencana keamanan pribadi.
+Route::post('/safety-plans', [SafetyPlanController::class, 'store'])
+    ->middleware('throttle:5,1');
+
+// Melihat rencana menggunakan kode akses rahasia.
+Route::get('/safety-plans', [SafetyPlanController::class, 'show'])
+    ->middleware('throttle:20,1');
+
+// Memperbarui rencana keamanan pribadi.
+Route::put('/safety-plans', [SafetyPlanController::class, 'update'])
+    ->middleware('throttle:10,1');
+
+// Menghapus rencana keamanan pribadi.
+Route::delete('/safety-plans', [SafetyPlanController::class, 'destroy'])
+    ->middleware('throttle:5,1');
+
+// ==========================================
 // PROTECTED ROUTES
 // ==========================================
+
 Route::middleware('auth:sanctum')->group(function () {
+
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
@@ -75,20 +104,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/reports', [ReportController::class, 'index'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-01: ringkasan statistik laporan (terbatas sesuai role)
+    // PBI-01: Ringkasan statistik laporan
     Route::get('/dashboard/reports/summary', [ReportController::class, 'summary'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-01: ekspor CSV laporan sesuai filter aktif (terbatas sesuai role)
+    // PBI-01: Ekspor CSV laporan
     Route::get('/dashboard/reports/export', [ReportController::class, 'export'])
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-03: detail laporan + riwayat tanggapan untuk konselor
+    // PBI-03: Detail laporan
     Route::get('/reports/{report}', [ReportController::class, 'show'])
         ->whereNumber('report')
         ->middleware('permission:reports.public.view,reports.school.view');
 
-    // PBI-02: lihat bukti laporan secara aman
+    // PBI-02: Lihat bukti laporan
     Route::get('/reports/{report}/evidence', [ReportController::class, 'evidence'])
         ->whereNumber('report')
         ->middleware('permission:reports.public.view,reports.school.view');
@@ -101,7 +130,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->whereNumber('report')
         ->middleware('permission:reports.public.manage,reports.school.manage');
 
-    // PBI-20: CRUD Testimoni / Cerita Keberhasilan (Staff)
+    // PBI-20: CRUD Testimoni / Cerita Keberhasilan
     Route::middleware(SetTestimonialDatabaseTimezone::class)->group(function () {
         Route::get('/staff/testimonials', [TestimonialController::class, 'index']);
         Route::post('/staff/testimonials', [TestimonialController::class, 'store']);
@@ -112,34 +141,35 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/staff/testimonials/{id}/restore', [TestimonialController::class, 'restore'])->whereNumber('id');
     });
 
-    // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik Agregat
+    // [PBI-16 CRUD] Admin: Kelola Opsi Mood & Statistik
     Route::get('/admin/mood-options', [MoodController::class, 'index']);
     Route::post('/admin/mood-options', [MoodController::class, 'store']);
     Route::put('/admin/mood-options/{moodOption}', [MoodController::class, 'update']);
     Route::delete('/admin/mood-options/{moodOption}', [MoodController::class, 'destroy']);
     Route::get('/admin/mood-stats', [MoodController::class, 'stats']);
 
-    // [PBI-17 CRU] Catatan / Rekam Hasil Konseling (tanpa edit konten asli & tanpa delete)
+    // [PBI-17 CRU] Catatan / Rekam Hasil Konseling
     Route::get('/counseling-notes', [CounselingNoteController::class, 'index']);
     Route::post('/counseling-notes', [CounselingNoteController::class, 'store']);
     Route::get('/counseling-notes/{counselingNote}', [CounselingNoteController::class, 'show']);
     Route::post('/counseling-notes/{counselingNote}/addendum', [CounselingNoteController::class, 'addendum']);
 
-    // [PBI-18 READ & UPDATE] Staff: daftar, status, konfirmasi & reschedule booking konseling
+    // [PBI-18 READ & UPDATE] Staff: Booking Konseling
     Route::get('/admin/bookings', [CounselingBookingController::class, 'index']);
     Route::put('/admin/bookings/{counselingBooking}', [CounselingBookingController::class, 'update']);
-    // CRUD soal kuis (PBI 13)
+
+    // CRUD soal kuis (PBI-13)
     Route::get('/admin/soal-kuis', [SoalKuisController::class, 'index']);
     Route::post('/admin/soal-kuis', [SoalKuisController::class, 'store']);
     Route::patch('/admin/soal-kuis/{soalKuis}', [SoalKuisController::class, 'update']);
     Route::delete('/admin/soal-kuis/{soalKuis}', [SoalKuisController::class, 'destroy']);
 
-    // Riwayat & Statistik Hasil Kuis (PBI 14)
+    // Riwayat & Statistik Hasil Kuis (PBI-14)
     Route::get('/admin/hasil-kuis/statistik', [HasilKuisController::class, 'statistik']);
     Route::patch('/admin/hasil-kuis/{hasilKuis}', [HasilKuisController::class, 'update']);
     Route::delete('/admin/hasil-kuis', [HasilKuisController::class, 'destroyBefore']);
 
-    // CRUD Pesan Rekomendasi Hasil Kuis (PBI 15 - Admin only)
+    // CRUD Pesan Rekomendasi Hasil Kuis (PBI-15)
     Route::get('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'index']);
     Route::post('/admin/rekomendasi-kuis', [RekomendasiKuisController::class, 'store']);
     Route::get('/admin/rekomendasi-kuis/{rekomendasiKuis}', [RekomendasiKuisController::class, 'show']);
@@ -166,7 +196,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // PBI-01: Manajemen Institusi Mitra
     Route::middleware('permission:institutions.manage')->group(function () {
         Route::get('/v1/institutions', [InstitutionController::class, 'index']);
-        Route::post('/v1/institutions', [InstitutionController::class, 'store']);
         Route::put('/v1/institutions/{id}', [InstitutionController::class, 'update']);
         Route::patch('/v1/institutions/{id}/deactivate', [InstitutionController::class, 'deactivate']);
     });
@@ -192,14 +221,20 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
-// Admin article management
+// ==========================================
+// ADMIN ARTICLE MANAGEMENT
+// ==========================================
+
 Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::post('/articles', [ArticleController::class, 'store']);
-   Route::put('/articles/{article}', [ArticleController::class, 'update']);
+    Route::put('/articles/{article}', [ArticleController::class, 'update']);
     Route::delete('/articles/{article}', [ArticleController::class, 'destroy']);
 });
 
-// Admin announcement & master data management [PBI-04, PBI-05, PBI-06]
+// ==========================================
+// ADMIN ANNOUNCEMENT & MASTER DATA MANAGEMENT
+// ==========================================
+
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
     Route::get('/announcements', [AnnouncementController::class, 'index']);
     Route::post('/announcements', [AnnouncementController::class, 'store']);
@@ -228,7 +263,10 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::delete('/pages/{id}', [StaticPageController::class, 'destroy'])->whereNumber('id');
 });
 
-// Admin & Staff FAQ Management (PBI-12)
+// ==========================================
+// ADMIN & STAFF FAQ MANAGEMENT
+// ==========================================
+
 Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
     Route::get('/faqs', [FaqController::class, 'index']);
     Route::post('/faqs', [FaqController::class, 'store']);

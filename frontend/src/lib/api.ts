@@ -1,4 +1,4 @@
-const API_BASE = "/api";
+﻿const API_BASE = "/api";
 
 type FetchOptions = RequestInit & {
   params?: Record<string, string | number | boolean | undefined>;
@@ -110,6 +110,34 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
     && (candidate.errors === undefined || typeof candidate.errors === 'object' && candidate.errors !== null);
 }
 
+
+// ==========================================
+// PBI-23: RENCANA KEAMANAN PRIBADI
+// ==========================================
+
+export type SafetyPlanPayload = {
+  warning_signs: string;
+  coping_strategies: string;
+  trusted_people: string;
+  safe_places: string;
+};
+
+export type SafetyPlan = SafetyPlanPayload & {
+  id: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SafetyPlanCreateResponse = {
+  message: string;
+  access_token: string;
+  safety_plan: SafetyPlan;
+};
+
+export type SafetyPlanResponse = {
+  message?: string;
+  safety_plan: SafetyPlan;
+};
 export type ArticlePayload = {
   title: string;
   excerpt: string;
@@ -119,6 +147,48 @@ export type ArticlePayload = {
 };
 
 export const api = {
+  // ==========================================
+  // PBI-23: RENCANA KEAMANAN PRIBADI
+  // ==========================================
+
+  createSafetyPlan: (data: SafetyPlanPayload) =>
+    request<SafetyPlanCreateResponse>("/safety-plans", {
+      method: "POST",
+      body: JSON.stringify(data),
+      cache: "no-store",
+    }),
+
+  getSafetyPlan: (accessToken: string) =>
+    request<SafetyPlanResponse>("/safety-plans", {
+      method: "GET",
+      headers: {
+        "X-Safety-Plan-Token": accessToken,
+      },
+      cache: "no-store",
+    }),
+
+  updateSafetyPlan: (
+    accessToken: string,
+    data: Partial<SafetyPlanPayload>,
+  ) =>
+    request<{ message: string; safety_plan: SafetyPlan }>("/safety-plans", {
+      method: "PUT",
+      headers: {
+        "X-Safety-Plan-Token": accessToken,
+      },
+      body: JSON.stringify(data),
+      cache: "no-store",
+    }),
+
+  deleteSafetyPlan: (accessToken: string) =>
+    request<{ message: string }>("/safety-plans", {
+      method: "DELETE",
+      headers: {
+        "X-Safety-Plan-Token": accessToken,
+      },
+      cache: "no-store",
+    }),
+
   // Public
   getCategories: () =>
     request<{ data: { id: number; name: string; is_active?: boolean }[] }>(
@@ -1377,3 +1447,4 @@ export type PeerSupporterPagination = {
   per_page: number;
   total: number;
 };
+
