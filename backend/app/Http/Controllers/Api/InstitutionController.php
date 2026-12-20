@@ -39,10 +39,11 @@ class InstitutionController extends Controller
 
         $query = Institution::query()->withCount('reports');
 
-        if (! empty($validated['search'])) {
-            $term = '%' . str_replace(['%', '_'], ['\%', '\_'], $validated['search']) . '%';
-            $query->where(function ($q) use ($term) {
-                $q->where('name', 'like', $term)->orWhere('code', 'like', $term);
+        $searchTerm = data_get($validated, 'search');
+        if (! empty($searchTerm)) {
+            $term = '%' . str_replace(['%', '_'], ['\%', '\_'], (string) $searchTerm) . '%';
+            $query->where(function ($innerQuery) use ($term) {
+                $innerQuery->where('name', 'like', $term)->orWhere('code', 'like', $term);
             });
         }
 
@@ -91,22 +92,27 @@ class InstitutionController extends Controller
         ]);
 
         $fields = ['name', 'code', 'institution_type', 'address', 'is_active'];
-        $old = $institution->only($fields);
+        $oldValues = $institution->only($fields);
         $institution->update($validated);
-        $new = $institution->only($fields);
-
-        $changed = array_keys(array_diff_assoc($new, $old));
-        if ($changed !== []) {
-            ActivityLogger::log(
-                'institution_updated',
-                "Memperbarui institusi mitra {$institution->name} ({$institution->code})",
-                $institution,
-                array_intersect_key($old, array_flip($changed)),
-                array_intersect_key($new, array_flip($changed))
-            );
-        }
+        $this->logInstitutionChanges($institution, $oldValues, $institution->only($fields));
 
         return response()->json(['data' => $institution]);
+    }
+
+    private function logInstitutionChanges(Institution $institution, array $oldValues, array $newValues): void
+    {
+        $changed = array_keys(array_diff_assoc($newValues, $oldValues));
+        if ($changed === []) {
+            return;
+        }
+
+        ActivityLogger::log(
+            'institution_updated',
+            "Memperbarui institusi mitra {$institution->name} ({$institution->code})",
+            $institution,
+            array_intersect_key($oldValues, array_flip($changed)),
+            array_intersect_key($newValues, array_flip($changed))
+        );
     }
 
     /**

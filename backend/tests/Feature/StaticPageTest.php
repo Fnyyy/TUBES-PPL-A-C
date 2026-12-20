@@ -205,7 +205,20 @@ class StaticPageTest extends TestCase
 
         $this->deleteJson("/api/admin/pages/{$optional->id}")
             ->assertOk()
-            ->assertJsonPath('message', 'Halaman statis berhasil dihapus.');
+            ->assertJsonPath('message', 'Halaman statis dipindahkan ke sampah.');
+
+        $this->assertSoftDeleted('static_pages', ['id' => $optional->id]);
+
+        $this->postJson("/api/admin/pages/{$optional->id}/restore")
+            ->assertOk()
+            ->assertJsonPath('message', 'Halaman statis berhasil dipulihkan.');
+
+        $this->assertNotSoftDeleted('static_pages', ['id' => $optional->id]);
+
+        $this->deleteJson("/api/admin/pages/{$optional->id}")->assertOk();
+        $this->deleteJson("/api/admin/pages/{$optional->id}/permanent")
+            ->assertOk()
+            ->assertJsonPath('message', 'Halaman statis dihapus permanen.');
 
         $this->assertDatabaseMissing('static_pages', ['id' => $optional->id]);
     }
