@@ -8,6 +8,7 @@ import { useDialogAccessibility } from '@/lib/useDialogAccessibility';
 type Props = {
   page: StaticPage | null;
   onClose: () => void;
+  onRestore: (revision: StaticPageRevision) => Promise<void>;
 };
 
 function formatDate(date?: string | null): string {
@@ -30,7 +31,7 @@ function excerpt(html: string): string {
     .trim();
 }
 
-export default function StaticPageRevisionHistory({ page, onClose }: Props) {
+export default function StaticPageRevisionHistory({ page, onClose, onRestore }: Props) {
   const [revisions, setRevisions] = useState<StaticPageRevision[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +99,9 @@ export default function StaticPageRevisionHistory({ page, onClose }: Props) {
                   {revision.author && <span>oleh {revision.author}</span>}
                   {revision.has_image && <span>Memiliki gambar</span>}
                 </div>
+                <button type="button" className="btn btn-secondary" style={{ marginTop: '0.75rem' }} onClick={() => void onRestore(revision)}>
+                  Pulihkan versi ini
+                </button>
               </li>
             ))}
           </ol>

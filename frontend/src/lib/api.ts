@@ -457,6 +457,7 @@ export const api = {
     status?: string;
     search?: string;
     category?: string;
+    trash?: number;
   }) => request<{ data: Announcement[] }>("/admin/announcements", { params }),
   createAnnouncement: (payload: AnnouncementPayload) =>
     request<{ message: string; data: Announcement }>("/admin/announcements", {
@@ -475,9 +476,11 @@ export const api = {
     request<{ message: string }>(`/admin/announcements/${id}`, {
       method: "DELETE",
     }),
+  restoreAnnouncement: (id: number) => request<{ message: string }>(`/admin/announcements/${id}/restore`, { method: 'POST' }),
+  permanentlyDeleteAnnouncement: (id: number) => request<{ message: string }>(`/admin/announcements/${id}/permanent`, { method: 'DELETE' }),
 
   // Staff Testimonials (PBI 20)
-  getStaffTestimonials: (params?: { search?: string; trash?: number }) =>
+  getStaffTestimonials: (params?: { search?: string; trash?: number; status?: TestimonialStatus }) =>
     request<TestimonialListResponse>("/staff/testimonials", {
       params,
       cache: "no-store",
@@ -513,7 +516,7 @@ export const api = {
     ),
 
   // Admin Static Pages (PBI 21)
-  getAdminStaticPages: (params?: { search?: string }) =>
+  getAdminStaticPages: (params?: { search?: string; trash?: number }) =>
     request<{ data: StaticPage[] }>("/admin/pages", {
       params,
       cache: "no-store",
@@ -532,10 +535,16 @@ export const api = {
     request<{ data: StaticPageRevision[] }>(`/admin/pages/${id}/revisions`, {
       cache: "no-store",
     }),
+  restoreStaticPageRevision: (id: number, revisionId: number) =>
+    request<{ message: string; data: StaticPage }>(`/admin/pages/${id}/revisions/${revisionId}/restore`, {
+      method: "POST",
+    }),
   deleteStaticPage: (id: number) =>
     request<{ message: string }>(`/admin/pages/${id}`, {
       method: "DELETE",
     }),
+  restoreStaticPage: (id: number) => request<{ message: string }>(`/admin/pages/${id}/restore`, { method: 'POST' }),
+  permanentlyDeleteStaticPage: (id: number) => request<{ message: string }>(`/admin/pages/${id}/permanent`, { method: 'DELETE' }),
 
   // ==========================================
   // PBI-07: MANAJEMEN AKUN KONSELOR
@@ -977,14 +986,17 @@ export type AnnouncementStatus =
   | "scheduled"
   | "expired"
   | "inactive";
+export type AnnouncementPriority = 'normal' | 'important' | 'urgent';
 
 export type Announcement = {
   id: number;
   title: string;
   content: string;
   category: AnnouncementCategory;
+  priority: AnnouncementPriority;
   partner_name: string | null;
   start_date: string;
+  release_at?: string | null;
   end_date: string;
   is_active: boolean;
   status: AnnouncementStatus;
@@ -1011,8 +1023,10 @@ export type AnnouncementPayload = {
   title: string;
   content: string;
   category?: AnnouncementCategory;
+  priority?: AnnouncementPriority;
   partner_name?: string | null;
   start_date: string;
+  release_at?: string | null;
   end_date: string;
   is_active?: boolean;
 };

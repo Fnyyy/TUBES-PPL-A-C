@@ -14,6 +14,7 @@ class AnnouncementController extends Controller
     public function active(): JsonResponse
     {
         $announcements = Announcement::active()
+            ->orderByRaw("CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END")
             ->orderByDesc('start_date')
             ->orderByDesc('created_at')
             ->get()
@@ -26,8 +27,10 @@ class AnnouncementController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Announcement::with('user:id,name')
-            ->orderByDesc('created_at');
+        $query = $request->boolean('trash')
+            ? Announcement::onlyTrashed()->with('user:id,name')
+            : Announcement::with('user:id,name');
+        $query->orderByDesc($request->boolean('trash') ? 'deleted_at' : 'created_at');
 
         if ($search = trim((string) $request->query('search', ''))) {
             $term = '%' . mb_strtolower($search) . '%';
@@ -49,10 +52,14 @@ class AnnouncementController extends Controller
 
             match ($status) {
                 'active' => $query->where('is_active', true)
-                    ->whereDate('start_date', '<=', $today)
+                    ->where(function ($q) use ($today) {
+                        $q->where(fn ($legacy) => $legacy->whereNull('release_at')->whereDate('start_date', '<=', $today))
+                            ->orWhere(fn ($scheduled) => $scheduled->whereNotNull('release_at')->where('release_at', '<=', now()));
+                    })
                     ->whereDate('end_date', '>=', $today),
                 'scheduled' => $query->where('is_active', true)
-                    ->whereDate('start_date', '>', $today),
+                    ->where(fn ($q) => $q->where(fn ($legacy) => $legacy->whereNull('release_at')->whereDate('start_date', '>', $today))
+                        ->orWhere(fn ($scheduled) => $scheduled->whereNotNull('release_at')->where('release_at', '>', now()))),
                 'expired' => $query->where('is_active', true)
                     ->whereDate('end_date', '<', $today),
                 'inactive' => $query->where('is_active', false),
@@ -73,8 +80,10 @@ class AnnouncementController extends Controller
             'title'        => 'required|string|min:3|max:255',
             'content'      => 'required|string|min:5|max:3000',
             'category'     => 'nullable|in:kampanye,sekolah,mitra,umum',
+            'priority'     => 'nullable|in:normal,important,urgent',
             'partner_name' => 'nullable|string|max:255',
             'start_date'   => 'required|date',
+            'release_at'   => 'nullable|date',
             'end_date'     => 'required|date|after_or_equal:start_date',
             'is_active'    => 'nullable|boolean',
         ], [
@@ -86,10 +95,12 @@ class AnnouncementController extends Controller
             'title'        => trim($validated['title']),
             'content'      => trim($validated['content']),
             'category'     => $validated['category'] ?? 'umum',
+            'priority'     => $validated['priority'] ?? 'normal',
             'partner_name' => isset($validated['partner_name']) && trim($validated['partner_name']) !== ''
                 ? trim($validated['partner_name'])
                 : null,
             'start_date'   => $validated['start_date'],
+            'release_at'   => $validated['release_at'] ?? null,
             'end_date'     => $validated['end_date'],
             'is_active'    => $validated['is_active'] ?? true,
         ]);
@@ -116,8 +127,10 @@ class AnnouncementController extends Controller
             'title'        => 'sometimes|required|string|min:3|max:255',
             'content'      => 'sometimes|required|string|min:5|max:3000',
             'category'     => 'sometimes|nullable|in:kampanye,sekolah,mitra,umum',
+            'priority'     => 'sometimes|required|in:normal,important,urgent',
             'partner_name' => 'sometimes|nullable|string|max:255',
             'start_date'   => 'sometimes|required|date',
+            'release_at'   => 'sometimes|nullable|date',
             'end_date'     => 'sometimes|required|date',
             'is_active'    => 'sometimes|boolean',
         ]);
@@ -166,9 +179,23 @@ class AnnouncementController extends Controller
 
         $announcement->delete();
 
-        return response()->json([
-            'message' => 'Pengumuman berhasil dihapus.',
-        ]);
+        return response()->json(['message' => 'Pengumuman dipindahkan ke sampah.']);
+    }
+
+    public function restore(int $id): JsonResponse
+    {
+        $announcement = Announcement::onlyTrashed()->find($id);
+        if (!$announcement) return response()->json(['message' => 'Pengumuman di sampah tidak ditemukan.'], 404);
+        $announcement->restore();
+        return response()->json(['message' => 'Pengumuman berhasil dipulihkan.']);
+    }
+
+    public function forceDestroy(int $id): JsonResponse
+    {
+        $announcement = Announcement::onlyTrashed()->find($id);
+        if (!$announcement) return response()->json(['message' => 'Pengumuman di sampah tidak ditemukan.'], 404);
+        $announcement->forceDelete();
+        return response()->json(['message' => 'Pengumuman dihapus permanen.']);
     }
 
     private function formatAnnouncement(Announcement $announcement): array
@@ -178,8 +205,10 @@ class AnnouncementController extends Controller
             'title'        => $announcement->title,
             'content'      => $announcement->content,
             'category'     => $announcement->category,
+            'priority'     => $announcement->priority ?? 'normal',
             'partner_name' => $announcement->partner_name,
             'start_date'   => $announcement->start_date->format('Y-m-d'),
+            'release_at'   => $announcement->release_at?->toISOString(),
             'end_date'     => $announcement->end_date->format('Y-m-d'),
             'is_active'    => (bool) $announcement->is_active,
             'status'       => $announcement->computed_status,

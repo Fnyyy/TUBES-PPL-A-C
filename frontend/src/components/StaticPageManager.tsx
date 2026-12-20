@@ -49,6 +49,7 @@ export default function StaticPageManager() {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [trashView, setTrashView] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Create / Edit Modal State
@@ -79,7 +80,8 @@ export default function StaticPageManager() {
     setLoading(true);
     setListError(null);
     try {
-      const params: { search?: string } = {};
+      const params: { search?: string; trash?: number } = {};
+      if (trashView) params.trash = 1;
       if (query.trim()) params.search = query.trim();
       const res = await api.getAdminStaticPages(params);
       setPages(res.data || []);
@@ -91,10 +93,22 @@ export default function StaticPageManager() {
     }
   };
 
+  const restorePage = async (item: StaticPage) => {
+    try { const result = await api.restoreStaticPage(item.id); setFeedback({ type: 'success', message: result.message }); await loadPages(); }
+    catch (error: unknown) { setFeedback({ type: 'error', message: extractApiError(error) }); }
+  };
+
+  const permanentlyDeletePage = async (item: StaticPage) => {
+    if (!window.confirm(`Hapus permanen halaman “${item.title}” beserta riwayat revisinya?`)) return;
+    try { const result = await api.permanentlyDeleteStaticPage(item.id); setFeedback({ type: 'success', message: result.message }); await loadPages(); }
+    catch (error: unknown) { setFeedback({ type: 'error', message: extractApiError(error) }); }
+  };
+
   useEffect(() => {
     setMounted(true);
-    void loadPages('');
   }, []);
+
+  useEffect(() => { void loadPages(); }, [trashView]);
 
   useEffect(() => {
     if (!selectedImage) {
@@ -293,7 +307,10 @@ export default function StaticPageManager() {
           </div>
         </div>
 
-        <button
+        <button type="button" className="btn btn-secondary" aria-pressed={trashView} onClick={() => setTrashView((value) => !value)}>
+          {trashView ? 'Kembali ke Halaman' : 'Sampah'}
+        </button>
+        {!trashView && <button
           type="button"
           onClick={openCreateModal}
           className="btn btn-primary"
@@ -301,7 +318,7 @@ export default function StaticPageManager() {
         >
           <PlusIcon size={16} />
           Tambah Halaman
-        </button>
+        </button>}
       </div>
 
       {/* Static Pages Table Card */}
@@ -423,7 +440,7 @@ export default function StaticPageManager() {
                     </td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        {item.is_published && (
+                        {!trashView && item.is_published && (
                           <Link
                             href={`/pages/${item.slug}`}
                             target="_blank"
@@ -435,7 +452,10 @@ export default function StaticPageManager() {
                             Lihat
                           </Link>
                         )}
-                        <button
+                        {trashView ? <>
+                          <button type="button" className="btn btn-secondary" onClick={() => void restorePage(item)}>Pulihkan</button>
+                          <button type="button" className="btn btn-danger" onClick={() => void permanentlyDeletePage(item)}>Hapus permanen</button>
+                        </> : <><button
                           type="button"
                           onClick={() => openEditModal(item)}
                           className="btn btn-secondary"
@@ -481,7 +501,7 @@ export default function StaticPageManager() {
                             <TrashIcon size={13} />
                             Hapus
                           </button>
-                        )}
+                        )}</>}
                       </div>
                     </td>
                   </tr>
@@ -692,7 +712,21 @@ export default function StaticPageManager() {
         document.body
       )}
 
-      <StaticPageRevisionHistory page={historyTarget} onClose={() => setHistoryTarget(null)} />
+      <StaticPageRevisionHistory
+        page={historyTarget}
+        onClose={() => setHistoryTarget(null)}
+        onRestore={async (revision) => {
+          if (!historyTarget || !window.confirm(`Pulihkan versi ${revision.version} dan tampilkan ke publik?`)) return;
+          try {
+            const response = await api.restoreStaticPageRevision(historyTarget.id, revision.id);
+            setFeedback({ type: 'success', message: response.message });
+            setHistoryTarget(null);
+            await loadPages();
+          } catch (error: unknown) {
+            setFeedback({ type: 'error', message: extractApiError(error) });
+          }
+        }}
+      />
 
       {/* Delete Confirmation Modal */}
       {mounted && deleteTarget && createPortal(
@@ -742,7 +776,7 @@ export default function StaticPageManager() {
               </h3>
             </div>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Halaman <strong>&ldquo;{deleteTarget.title}&rdquo;</strong> (<span className="tech-font">/pages/{deleteTarget.slug}</span>) akan dihapus secara permanen dan tidak lagi dapat diakses secara publik.
+              Halaman <strong>&ldquo;{deleteTarget.title}&rdquo;</strong> (<span className="tech-font">/pages/{deleteTarget.slug}</span>) akan dipindahkan ke sampah dan dapat dipulihkan nanti.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button

@@ -39,6 +39,16 @@ class TestimonialController extends Controller
                 ->orderByDesc('featured')
                 ->orderByDesc('published_at')
                 ->orderByDesc('created_at');
+
+            match ($request->query('status')) {
+                'draft' => $query->where('is_draft', true),
+                'scheduled' => $query->where('is_draft', false)->where(function ($q) {
+                    $q->where('publish_at', '>', now())
+                        ->orWhere(fn ($legacy) => $legacy->whereNull('publish_at')->whereDate('published_at', '>', now()->toDateString()));
+                }),
+                'published' => $query->published(),
+                default => null,
+            };
         }
 
         if ($search = trim((string) $request->query('search', ''))) {

@@ -67,6 +67,7 @@ export default function AnnouncementManager() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [trashView, setTrashView] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -76,8 +77,10 @@ export default function AnnouncementManager() {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<AnnouncementCategory>('kampanye');
+  const [priority, setPriority] = useState<'normal' | 'important' | 'urgent'>('normal');
   const [partnerName, setPartnerName] = useState('');
   const [startDate, setStartDate] = useState(todayISO());
+  const [releaseAt, setReleaseAt] = useState('');
   const [endDate, setEndDate] = useState(addDaysISO(todayISO(), 7));
   const [isActive, setIsActive] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
@@ -97,7 +100,8 @@ export default function AnnouncementManager() {
   const loadAnnouncements = async (query = searchQuery, status = filterStatus) => {
     setLoading(true);
     try {
-      const params: { status?: string; search?: string } = {};
+      const params: { status?: string; search?: string; trash?: number } = {};
+      if (trashView) params.trash = 1;
       if (status !== 'all') params.status = status;
       if (query.trim()) params.search = query.trim();
       const res = await api.getAdminAnnouncements(params);
@@ -109,10 +113,22 @@ export default function AnnouncementManager() {
     }
   };
 
+  const restoreAnnouncement = async (item: Announcement) => {
+    try { const result = await api.restoreAnnouncement(item.id); setFeedback({ type: 'success', message: result.message }); await loadAnnouncements(); }
+    catch { setFeedback({ type: 'error', message: 'Gagal memulihkan pengumuman.' }); }
+  };
+
+  const permanentlyDeleteAnnouncement = async (item: Announcement) => {
+    if (!window.confirm(`Hapus permanen pengumuman “${item.title}”?`)) return;
+    try { const result = await api.permanentlyDeleteAnnouncement(item.id); setFeedback({ type: 'success', message: result.message }); await loadAnnouncements(); }
+    catch { setFeedback({ type: 'error', message: 'Gagal menghapus pengumuman secara permanen.' }); }
+  };
+
   useEffect(() => {
     setMounted(true);
-    loadAnnouncements();
   }, []);
+
+  useEffect(() => { void loadAnnouncements(); }, [trashView]);
 
   const debouncedSearch = useDebounce((q: string) => {
     loadAnnouncements(q, filterStatus);
@@ -134,8 +150,10 @@ export default function AnnouncementManager() {
     setTitle('');
     setContent('');
     setCategory('kampanye');
+    setPriority('normal');
     setPartnerName('');
     setStartDate(today);
+    setReleaseAt('');
     setEndDate(addDaysISO(today, 7));
     setIsActive(true);
     setFormError(null);
@@ -147,8 +165,10 @@ export default function AnnouncementManager() {
     setTitle(item.title);
     setContent(item.content);
     setCategory(item.category || 'umum');
+    setPriority(item.priority || 'normal');
     setPartnerName(item.partner_name || '');
     setStartDate(item.start_date);
+    setReleaseAt(item.release_at ? new Date(item.release_at).toISOString().slice(0, 16) : '');
     setEndDate(item.end_date);
     setIsActive(item.is_active);
     setFormError(null);
@@ -176,8 +196,10 @@ export default function AnnouncementManager() {
       title: title.trim(),
       content: content.trim(),
       category,
+      priority,
       partner_name: partnerName.trim() || null,
       start_date: startDate,
+      release_at: releaseAt ? new Date(releaseAt).toISOString() : null,
       end_date: endDate,
       is_active: isActive,
     };
@@ -323,7 +345,7 @@ export default function AnnouncementManager() {
           flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {!trashView && <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {[
             { id: 'all', label: 'Semua' },
             { id: 'active', label: 'Aktif' },
@@ -341,7 +363,7 @@ export default function AnnouncementManager() {
               {item.label}
             </button>
           ))}
-        </div>
+        </div>}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div style={{ minWidth: '240px' }}>
@@ -367,7 +389,10 @@ export default function AnnouncementManager() {
             </div>
           </div>
 
-          <button
+          <button type="button" className="btn btn-secondary" aria-pressed={trashView} onClick={() => setTrashView((value) => !value)}>
+            {trashView ? 'Kembali ke Pengumuman' : 'Sampah'}
+          </button>
+          {!trashView && <button
             type="button"
             onClick={openCreateModal}
             className="btn btn-primary"
@@ -375,7 +400,7 @@ export default function AnnouncementManager() {
           >
             <PlusIcon size={16} />
             Buat Pengumuman
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -478,7 +503,10 @@ export default function AnnouncementManager() {
                     <td style={{ padding: '1rem 1.25rem' }}>{getStatusBadge(item.status)}</td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        <button
+                        {trashView ? <>
+                          <button type="button" className="btn btn-secondary" onClick={() => void restoreAnnouncement(item)}>Pulihkan</button>
+                          <button type="button" className="btn btn-danger" onClick={() => void permanentlyDeleteAnnouncement(item)}>Hapus permanen</button>
+                        </> : <><button
                           type="button"
                           onClick={() => openExtendModal(item)}
                           className="btn btn-secondary"
@@ -513,6 +541,7 @@ export default function AnnouncementManager() {
                           <TrashIcon size={13} />
                           Hapus
                         </button>
+                        </>}
                       </div>
                     </td>
                   </tr>
@@ -625,6 +654,15 @@ export default function AnnouncementManager() {
                 </div>
 
                 <div className="form-group">
+                  <label className="form-label" htmlFor="announcement-priority">Urgensi</label>
+                  <select id="announcement-priority" className="form-select" value={priority} onChange={(event) => setPriority(event.target.value as typeof priority)}>
+                    <option value="normal">Normal</option>
+                    <option value="important">Penting</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
                   <label className="form-label">
                     Sekolah / Institusi Mitra <span className="form-label-optional">(Opsional)</span>
                   </label>
@@ -654,6 +692,11 @@ export default function AnnouncementManager() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="announcement-release-at">Waktu Tayang</label>
+                  <input id="announcement-release-at" type="datetime-local" className="form-input" value={releaseAt} onChange={(e) => setReleaseAt(e.target.value)} />
+                  <small style={{ color: 'var(--text-dim)' }}>Kosongkan untuk tayang mengikuti tanggal mulai.</small>
+                </div>
                 <div className="form-group">
                   <label className="form-label">Tanggal Mulai</label>
                   <input
@@ -907,7 +950,7 @@ export default function AnnouncementManager() {
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Hapus Pengumuman?</h3>
             </div>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Pengumuman <strong>&ldquo;{deleteTarget.title}&rdquo;</strong> akan dihapus secara permanen dan tidak lagi tampil di beranda.
+              Pengumuman <strong>&ldquo;{deleteTarget.title}&rdquo;</strong> akan dipindahkan ke sampah dan dapat dipulihkan nanti.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
               <button
