@@ -40,6 +40,7 @@ export default function Navbar() {
     { href: '/#layanan', label: 'Layanan' },
     { href: '/#kategori', label: 'Kategori' },
     { href: '/konseling', label: 'Konseling' }, // [PBI-18]
+    { href: '/safety-plan', label: 'Safety Plan' }, // [PBI-23]
     { href: '/track', label: 'Lacak Status' },
   ];
 

@@ -7,9 +7,11 @@ import {
   ActivityIcon,
   CalendarIcon,
   FileTextIcon,
+  HeartHandshakeIcon,
   LockIcon,
   LogOutIcon,
   MessageSquareIcon,
+  ShieldCheckIcon,
 } from '@/components/Icons';
 
 const linkStyle = { fontSize: '0.825rem', padding: '0.5rem 0.9rem' } as const;
@@ -38,6 +40,9 @@ const NAV_LINKS: NavLink[] = [
   { href: '/dashboard/catatan-konseling', label: 'Catatan Konseling', icon: <LockIcon size={15} aria-hidden="true" />, withGap: true },
   // [PBI-18] Akses daftar & status jadwal booking konseling
   { href: '/dashboard/jadwal-konseling', label: 'Jadwal Konseling', icon: <CalendarIcon size={15} aria-hidden="true" />, withGap: true },
+  // PBI-22 & PBI-23: Peer Supporter & Personal Safety Plan
+  { href: '/dashboard/peer-supporters', label: 'Peer Supporter', icon: <HeartHandshakeIcon size={15} aria-hidden="true" />, withGap: true },
+  { href: '/safety-plan', label: 'Safety Plan', icon: <ShieldCheckIcon size={15} aria-hidden="true" />, withGap: true },
 ];
 
 type Props = { user: User | null; onLogout: () => void };
