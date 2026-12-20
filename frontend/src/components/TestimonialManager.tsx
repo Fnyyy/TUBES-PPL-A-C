@@ -24,6 +24,7 @@ export default function TestimonialManager() {
   const [listError, setListError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [trashView, setTrashView] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'scheduled' | 'draft'>('all');
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Testimonial | null>(null);
@@ -39,7 +40,7 @@ export default function TestimonialManager() {
   const [emptyingTrash, setEmptyingTrash] = useState(false);
   const requestSequence = useRef(0);
 
-  const loadTestimonials = useCallback(async (query: string, trash: boolean) => {
+  const loadTestimonials = useCallback(async (query: string, trash: boolean, status = statusFilter) => {
     const requestId = ++requestSequence.current;
     setLoading(true);
     setListError(null);
@@ -47,6 +48,7 @@ export default function TestimonialManager() {
       const response = await api.getStaffTestimonials({
         ...(query.trim() ? { search: query.trim() } : {}),
         ...(trash ? { trash: 1 } : {}),
+        ...(!trash && status !== 'all' ? { status } : {}),
       });
       if (!Array.isArray(response.data)) throw new Error('Respons daftar testimoni tidak valid.');
       if (requestId === requestSequence.current) setTestimonials(response.data);
@@ -55,13 +57,13 @@ export default function TestimonialManager() {
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
     }
-  }, []);
+  }, [statusFilter]);
 
   useEffect(() => {
     const delay = searchQuery.trim() ? 350 : 0;
-    const timer = setTimeout(() => void loadTestimonials(searchQuery, trashView), delay);
+    const timer = setTimeout(() => void loadTestimonials(searchQuery, trashView, statusFilter), delay);
     return () => clearTimeout(timer);
-  }, [searchQuery, trashView, loadTestimonials]);
+  }, [searchQuery, trashView, statusFilter, loadTestimonials]);
 
   const openCreate = () => {
     setEditingItem(null);
@@ -197,6 +199,11 @@ export default function TestimonialManager() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {!trashView && <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>Status
+            <select className="form-input" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} aria-label="Filter status testimoni">
+              <option value="all">Semua</option><option value="published">Terbit</option><option value="scheduled">Terjadwal</option><option value="draft">Draf</option>
+            </select>
+          </label>}
           {trashView && <button type="button" onClick={() => setEmptyTrashConfirm(true)} className="btn btn-secondary" disabled={loading || emptyingTrash || permanentlyDeletingId !== null} style={{ color: 'var(--danger)', borderColor: '#fecdd3' }}><TrashIcon size={15} aria-hidden="true" /> Kosongkan Sampah</button>}
           <button type="button" onClick={() => setTrashView((value) => !value)} className="btn btn-secondary" aria-pressed={trashView}>
             {trashView ? 'Kembali ke Testimoni' : 'Sampah'}

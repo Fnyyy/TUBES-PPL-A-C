@@ -242,6 +242,8 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::put('/announcements/{id}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{id}', [AnnouncementController::class, 'destroy']);
+    Route::post('/announcements/{id}/restore', [AnnouncementController::class, 'restore']);
+    Route::delete('/announcements/{id}/permanent', [AnnouncementController::class, 'forceDestroy']);
 
     // PBI-04 (KAN-21): Kategori
     Route::apiResource('categories', CategoryController::class);
@@ -260,9 +262,12 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
     Route::get('/pages', [StaticPageController::class, 'index']);
     Route::post('/pages', [StaticPageController::class, 'store']);
     Route::get('/pages/{id}/revisions', [StaticPageController::class, 'revisions'])->whereNumber('id');
+    Route::post('/pages/{id}/revisions/{revisionId}/restore', [StaticPageController::class, 'restoreRevision'])->whereNumber('id')->whereNumber('revisionId');
     Route::get('/pages/{id}', [StaticPageController::class, 'show'])->whereNumber('id');
     Route::put('/pages/{id}', [StaticPageController::class, 'update'])->whereNumber('id');
     Route::delete('/pages/{id}', [StaticPageController::class, 'destroy'])->whereNumber('id');
+    Route::post('/pages/{id}/restore', [StaticPageController::class, 'restore'])->whereNumber('id');
+    Route::delete('/pages/{id}/permanent', [StaticPageController::class, 'forceDestroy'])->whereNumber('id');
 });
 
 // ==========================================

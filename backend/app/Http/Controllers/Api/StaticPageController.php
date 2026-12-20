@@ -68,9 +68,9 @@ class StaticPageController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = StaticPage::with('user:id,name')
-            ->orderByDesc('is_mandatory')
-            ->orderBy('id');
+        $query = $request->boolean('trash')
+            ? StaticPage::onlyTrashed()->with('user:id,name')->orderByDesc('deleted_at')
+            : StaticPage::with('user:id,name')->orderByDesc('is_mandatory')->orderBy('id');
 
         if ($search = trim((string) $request->query('search', ''))) {
             $term = '%' . mb_strtolower($search) . '%';
@@ -238,18 +238,32 @@ class StaticPageController extends Controller
             ], 422);
         }
 
-        $imagePaths = StaticPageRevision::where('static_page_id', $page->id)
-            ->pluck('image_path')
-            ->push($page->image_path)
-            ->filter()
-            ->unique();
-
         $page->delete();
-        Storage::disk('public')->delete($imagePaths->all());
 
         return response()->json([
-            'message' => 'Halaman statis berhasil dihapus.',
+            'message' => 'Halaman statis dipindahkan ke sampah.',
         ]);
+    }
+
+    public function restore(int $id): JsonResponse
+    {
+        $page = StaticPage::onlyTrashed()->find($id);
+        if (!$page) return response()->json(['message' => 'Halaman di sampah tidak ditemukan.'], 404);
+        if (StaticPage::where('slug', $page->slug)->exists()) {
+            throw ValidationException::withMessages(['slug' => ['Slug sudah digunakan halaman lain; ubah slug halaman aktif sebelum memulihkan.']]);
+        }
+        $page->restore();
+        return response()->json(['message' => 'Halaman statis berhasil dipulihkan.']);
+    }
+
+    public function forceDestroy(int $id): JsonResponse
+    {
+        $page = StaticPage::onlyTrashed()->find($id);
+        if (!$page) return response()->json(['message' => 'Halaman di sampah tidak ditemukan.'], 404);
+        $imagePaths = StaticPageRevision::where('static_page_id', $page->id)->pluck('image_path')->push($page->image_path)->filter()->unique();
+        DB::transaction(fn () => $page->forceDelete());
+        Storage::disk('public')->delete($imagePaths->all());
+        return response()->json(['message' => 'Halaman statis dihapus permanen.']);
     }
 
     public function revisions(int $id): JsonResponse
@@ -266,6 +280,55 @@ class StaticPageController extends Controller
             ->map(fn (StaticPageRevision $revision) => $this->formatRevision($revision));
 
         return response()->json(['data' => $revisions]);
+    }
+
+    public function restoreRevision(int $id, int $revisionId, Request $request): JsonResponse
+    {
+        $page = StaticPage::find($id);
+        $revision = StaticPageRevision::where('static_page_id', $id)->find($revisionId);
+
+        if (!$page || !$revision) {
+            return response()->json(['message' => 'Halaman atau revisi tidak ditemukan.'], 404);
+        }
+
+        if ($page->is_mandatory && $revision->slug !== $page->slug) {
+            throw ValidationException::withMessages([
+                'revision' => ['Revisi ini mengubah slug halaman wajib dan tidak dapat dipulihkan.'],
+            ]);
+        }
+
+        $slugTaken = StaticPage::where('slug', $revision->slug)
+            ->where('id', '!=', $page->id)
+            ->exists();
+        if ($slugTaken) {
+            throw ValidationException::withMessages([
+                'revision' => ['Slug revisi sudah digunakan halaman lain. Ubah slug saat menyimpan revisi baru.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($page, $revision, $request) {
+            $lockedPage = StaticPage::whereKey($page->id)->lockForUpdate()->firstOrFail();
+            StaticPageRevision::where('static_page_id', $lockedPage->id)
+                ->where('status', 'draft')->update(['status' => 'superseded']);
+
+            $restored = [
+                'title' => $revision->title,
+                'slug' => $revision->slug,
+                'content' => $revision->content,
+                'image_path' => $revision->image_path,
+                'is_published' => true,
+            ];
+            $lockedPage->update($restored);
+            $this->createRevision(
+                $lockedPage, $request, $revision->title, $revision->slug,
+                $revision->content, $revision->image_path, 'published'
+            );
+        });
+
+        return response()->json([
+            'message' => 'Revisi halaman berhasil dipulihkan dan dipublikasikan.',
+            'data' => $this->formatPage($page->refresh()->load('user:id,name'), true),
+        ]);
     }
 
     private function createRevision(

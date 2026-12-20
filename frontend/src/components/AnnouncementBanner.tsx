@@ -61,6 +61,12 @@ export default function AnnouncementBanner() {
 
   const current = announcements[activeIndex] ?? announcements[0];
   const categoryLabel = CATEGORY_LABELS[current.category] || 'PENGUMUMAN';
+  const urgency = current.priority ?? 'normal';
+  const urgencyStyle = urgency === 'urgent'
+    ? { border: '1px solid rgba(248, 113, 113, 0.7)', background: 'linear-gradient(135deg, rgba(127, 29, 29, 0.96), rgba(185, 28, 28, 0.84))', shadow: '0 16px 40px -10px rgba(220, 38, 38, 0.42)', accent: '#fecaca', label: 'URGENT' }
+    : urgency === 'important'
+      ? { border: '1px solid rgba(250, 204, 21, 0.68)', background: 'linear-gradient(135deg, rgba(113, 63, 18, 0.96), rgba(161, 98, 7, 0.84))', shadow: '0 16px 40px -10px rgba(202, 138, 4, 0.35)', accent: '#fef08a', label: 'PENTING' }
+      : { border: '1px solid rgba(56, 189, 248, 0.32)', background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.84) 0%, rgba(30, 58, 138, 0.48) 100%)', shadow: '0 16px 40px -10px rgba(2, 132, 199, 0.25)', accent: '#7dd3fc', label: 'NORMAL' };
 
   const handlePrev = () => {
     setActiveIndex((prev) => (prev - 1 + announcements.length) % announcements.length);
@@ -84,12 +90,11 @@ export default function AnnouncementBanner() {
           position: 'relative',
           padding: '1.1rem 1.35rem',
           borderRadius: '22px',
-          border: '1px solid rgba(56, 189, 248, 0.32)',
-          background:
-            'linear-gradient(135deg, rgba(15, 23, 42, 0.84) 0%, rgba(30, 58, 138, 0.48) 100%)',
+          border: urgencyStyle.border,
+          background: urgencyStyle.background,
           backdropFilter: 'blur(18px)',
           WebkitBackdropFilter: 'blur(18px)',
-          boxShadow: '0 16px 40px -10px rgba(2, 132, 199, 0.25)',
+          boxShadow: urgencyStyle.shadow,
           display: 'flex',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
@@ -139,6 +144,7 @@ export default function AnnouncementBanner() {
                 />
                 {categoryLabel}
               </span>
+              <span style={{ color: urgencyStyle.accent, fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.06em' }}>{urgencyStyle.label}</span>
 
               {current.partner_name && (
                 <span
