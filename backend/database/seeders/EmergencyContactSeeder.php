@@ -62,14 +62,14 @@ class EmergencyContactSeeder extends Seeder
             ],
         ];
 
-        foreach ($contacts as $contact) {
+        foreach ($contacts as $index => $contact) {
             EmergencyContact::updateOrCreate(
                 ['phone_number' => EmergencyContact::normalizePhone($contact['phone_number'])],
                 [
-                    'name' => $contact['name'],
-                    'service_type' => $contact['service_type'],
-                    'operating_hours' => $contact['operating_hours'],
+                    'institution_name' => $contact['name'],
+                    'operational_hours' => $contact['operating_hours'],
                     'description' => $contact['description'],
+                    'sort_order' => $index + 1,
                     'is_active' => $contact['is_active'],
                 ]
             );

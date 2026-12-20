@@ -253,4 +253,73 @@ class PublicAndCounselorIntegrationTest extends TestCase
         $this->assertTrue(in_array($res->status(), [200, 201], true));
         $this->assertGreaterThanOrEqual(1, PeerSupporter::where('name', 'Alya Rahmadani')->count());
     }
+
+    public function test_safety_plan_crud_lifecycle_returns_updated_safety_plan(): void
+    {
+        $created = $this->postJson('/api/safety-plans', [
+            'warning_signs'     => 'Jantung berdebar dan cemas berlebihan saat membuka grup pesan.',
+            'coping_strategies' => 'Menarik napas dalam 4-7-8 dan mematikan notifikasi sementara.',
+            'trusted_people'    => 'Guru BK sekolah dan kakak kandung di rumah.',
+            'safe_places'       => 'Ruang konseling BK dan perpustakaan lantai dua.',
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonStructure(['message', 'access_token', 'safety_plan']);
+
+        $token = $created->json('access_token');
+
+        $this->getJson('/api/safety-plans', ['X-Safety-Plan-Token' => $token])
+            ->assertOk()
+            ->assertJsonPath('safety_plan.safe_places', 'Ruang konseling BK dan perpustakaan lantai dua.');
+
+        $updated = $this->putJson('/api/safety-plans', [
+            'safe_places' => 'Ruang BK, perpustakaan, dan rumah nenek.',
+        ], ['X-Safety-Plan-Token' => $token]);
+
+        $updated->assertOk()
+            ->assertJsonPath('safety_plan.safe_places', 'Ruang BK, perpustakaan, dan rumah nenek.');
+
+        $this->deleteJson('/api/safety-plans', [], ['X-Safety-Plan-Token' => $token])
+            ->assertOk();
+
+        $this->getJson('/api/safety-plans', ['X-Safety-Plan-Token' => $token])
+            ->assertNotFound();
+    }
+
+    public function test_article_search_and_external_image_url_work_across_drivers(): void
+    {
+        Sanctum::actingAs($this->makeStaff('admin'));
+
+        $created = $this->postJson('/api/articles', [
+            'title'     => 'Panduan Menghadapi Perundungan Digital',
+            'excerpt'   => 'Langkah praktis menyimpan bukti tangkapan layar secara aman.',
+            'content'   => 'Isi lengkap artikel edukasi anti-perundungan digital bagi siswa.',
+            'image_url' => 'https://example.org/banner-artikel.jpg',
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('article.image_url', 'https://example.org/banner-artikel.jpg');
+
+        $articleId = $created->json('article.id');
+
+        $this->getJson('/api/articles?search=Perundungan')
+            ->assertOk()
+            ->assertJsonPath('total', 1);
+
+        $this->getJson("/api/articles/{$articleId}")
+            ->assertOk()
+            ->assertJsonPath('id', $articleId);
+    }
+
+    public function test_database_seeder_runs_all_seeders_without_errors_and_grants_super_admin_permissions(): void
+    {
+        $this->seed();
+
+        $admin = User::where('email', 'bk@sekolah.ac.id')->firstOrFail();
+        $this->assertNotNull($admin->role_id);
+        $this->assertTrue($admin->hasRole('super_admin'));
+
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/v1/peer-supporters?search=Alya')->assertOk();
+    }
 }

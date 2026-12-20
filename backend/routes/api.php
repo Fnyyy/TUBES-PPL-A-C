@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/categories', [CategoryController::class, 'index']); // [PBI-04 PUBLIC]
 Route::get('/severity-levels', [SeverityLevelController::class, 'publicIndex']); // [PBI-05 PUBLIC]
 Route::get('/articles', [ArticleController::class, 'index']);
+Route::get('/articles/{article}', [ArticleController::class, 'show'])->whereNumber('article');
 
 // Throttle membatasi spam laporan dan penebakan kode tiket 6 karakter.
 Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:20,1');
@@ -196,6 +197,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // PBI-01: Manajemen Institusi Mitra
     Route::middleware('permission:institutions.manage')->group(function () {
         Route::get('/v1/institutions', [InstitutionController::class, 'index']);
+        Route::post('/v1/institutions', [InstitutionController::class, 'store']);
         Route::put('/v1/institutions/{id}', [InstitutionController::class, 'update']);
         Route::patch('/v1/institutions/{id}/deactivate', [InstitutionController::class, 'deactivate']);
     });

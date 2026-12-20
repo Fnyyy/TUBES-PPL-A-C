@@ -91,9 +91,18 @@ class SafetyPlanController extends Controller
         }
 
         $safetyPlan->update($validated);
+        $fresh = $safetyPlan->fresh();
 
         return response()->json([
             'message' => 'Rencana keamanan pribadi berhasil diperbarui.',
+            'safety_plan' => [
+                'warning_signs' => $fresh->warning_signs,
+                'coping_strategies' => $fresh->coping_strategies,
+                'trusted_people' => $fresh->trusted_people,
+                'safe_places' => $fresh->safe_places,
+                'created_at' => $fresh->created_at,
+                'updated_at' => $fresh->updated_at,
+            ],
         ])->header('Cache-Control', 'no-store');
     }
 

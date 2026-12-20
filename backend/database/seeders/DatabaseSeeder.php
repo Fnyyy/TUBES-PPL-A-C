@@ -24,6 +24,13 @@ class DatabaseSeeder extends Seeder
         $this->seedSoalKuis();
         $this->seedRekomendasiKuis();
 
+        // Institusi Mitra, RBAC Role/Permission, & Master Data (PBI 01, 04..09)
+        $this->call(InstitutionSeeder::class);
+        $this->call(AccessControlSeeder::class);
+        $this->call(CategorySeeder::class);
+        $this->call(SeverityLevelSeeder::class);
+        $this->call(EmergencyContactSeeder::class);
+
         // Default FAQ & Knowledge Base (PBI 12)
         $this->call(FaqSeeder::class);
 

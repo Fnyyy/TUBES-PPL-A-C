@@ -95,7 +95,9 @@ export default function SafetyPlanPage() {
 
     try {
       const response = await api.updateSafetyPlan(token, form);
-      setForm(response.safety_plan);
+      if (response.safety_plan) {
+        setForm(response.safety_plan);
+      }
       setEditing(false);
       setMessage(response.message || 'Rencana berhasil diperbarui.');
     } catch (err) {
