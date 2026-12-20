@@ -315,6 +315,20 @@ export default function FaqPage() {
     });
   };
 
+  // Label tombol status di tabel
+  const getStatusLabel = (faq: Faq) => {
+    if (togglingId === faq.id) return "...";
+
+    return faq.is_active ? "Aktif" : "Nonaktif";
+  };
+
+  // Label tombol simpan di modal
+  const getSubmitLabel = () => {
+    if (saving) return "Menyimpan...";
+
+    return editingFaq ? "Simpan Perubahan" : "Simpan FAQ";
+  };
+  
   return (
     <div className="container" style={{ padding: "7rem 1.5rem 5rem" }}>
       {/* HEADER */}
@@ -627,11 +641,7 @@ export default function FaqPage() {
                           opacity: togglingId === faq.id ? 0.6 : 1,
                         }}
                       >
-                        {togglingId === faq.id
-                          ? "..."
-                          : faq.is_active
-                            ? "Aktif"
-                            : "Nonaktif"}
+                        {getStatusLabel(faq)}
                       </button>
                     </td>
 
@@ -868,11 +878,7 @@ export default function FaqPage() {
                   className="btn btn-primary"
                   disabled={saving}
                 >
-                  {saving
-                    ? "Menyimpan..."
-                    : editingFaq
-                      ? "Simpan Perubahan"
-                      : "Simpan FAQ"}
+                  {getSubmitLabel()}
                 </button>
               </div>
             </form>
