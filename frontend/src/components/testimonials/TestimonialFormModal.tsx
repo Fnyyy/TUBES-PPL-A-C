@@ -121,7 +121,7 @@ export default function TestimonialFormModal({ open, editingItem, values, error,
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button type="button" onClick={onClose} className="btn btn-secondary" disabled={saving}>Batal</button>
               <button type="button" className="btn btn-secondary" onClick={saveDraft} disabled={saving}>Simpan Draf</button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
+              <button id="testimonial-submit" type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Menyimpan…' : isFuturePublication(values.publish_at) ? 'Jadwalkan Publikasi' : editingItem?.status === 'draft' ? 'Periksa & Publikasikan' : editingItem ? 'Simpan Perubahan' : 'Publikasikan Testimoni'}
               </button>
             </div>
@@ -142,7 +142,7 @@ export default function TestimonialFormModal({ open, editingItem, values, error,
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setPrivacyOpen(false)} disabled={saving}>Periksa Lagi</button>
-              <button type="button" className="btn btn-primary" onClick={() => { setPrivacyOpen(false); void onSave(false); }} disabled={saving}>
+              <button id="testimonial-publish-confirm" type="button" className="btn btn-primary" onClick={() => { setPrivacyOpen(false); void onSave(false); }} disabled={saving}>
                 {saving ? 'Menyimpan…' : isFuturePublication(values.publish_at) ? 'Jadwalkan Publikasi' : 'Saya Sudah Memeriksa'}
               </button>
             </div>

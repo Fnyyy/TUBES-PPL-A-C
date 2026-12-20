@@ -180,29 +180,7 @@ class StaticPageController extends Controller
 
         $status = $validated['status'] ?? 'published';
 
-        if (array_key_exists('slug', $validated)) {
-            $slug = Str::slug($validated['slug']);
-
-            if ($slug === '') {
-                throw ValidationException::withMessages([
-                    'slug' => ['Slug URL harus mengandung huruf atau angka yang valid.'],
-                ]);
-            }
-
-            if ($page->is_mandatory && $slug !== $page->slug) {
-                throw ValidationException::withMessages([
-                    'slug' => ['Slug halaman wajib tidak dapat diubah.'],
-                ]);
-            }
-
-            if (StaticPage::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
-                throw ValidationException::withMessages([
-                    'slug' => ['Slug URL sudah digunakan oleh halaman lain.'],
-                ]);
-            }
-
-            $validated['slug'] = $slug;
-        }
+        $this->validateAndNormalizeUpdateSlug($validated, $page);
 
         if (array_key_exists('title', $validated)) {
             $validated['title'] = trim($validated['title']);
@@ -231,18 +209,7 @@ class StaticPageController extends Controller
                 ->update(['status' => 'superseded']);
             $this->createRevision($lockedPage, $request, $title, $slug, $content, $imagePath, $status);
 
-            if ($status === 'published') {
-                $lockedPage->update([
-                    'title' => $title,
-                    'slug' => $slug,
-                    'content' => $content,
-                    'image_path' => $imagePath,
-                    'is_published' => true,
-                ]);
-            } elseif (!$lockedPage->is_published) {
-                // Keep unpublished pages hidden until an explicit publish action.
-                $lockedPage->update(['is_published' => false]);
-            }
+            $this->applyUpdateStatus($lockedPage, $title, $slug, $content, $imagePath, $status);
         });
 
         $page->refresh()->load('user:id,name');
@@ -323,6 +290,59 @@ class StaticPageController extends Controller
             'status' => $status === 'published' ? 'published' : 'draft',
             'published_at' => $status === 'published' ? now() : null,
         ]);
+    }
+
+    private function validateAndNormalizeUpdateSlug(array &$validated, StaticPage $page): void
+    {
+        if (!array_key_exists('slug', $validated)) {
+            return;
+        }
+
+        $slug = Str::slug($validated['slug']);
+        if ($slug === '') {
+            throw ValidationException::withMessages([
+                'slug' => ['Slug URL harus mengandung huruf atau angka yang valid.'],
+            ]);
+        }
+
+        if ($page->is_mandatory && $slug !== $page->slug) {
+            throw ValidationException::withMessages([
+                'slug' => ['Slug halaman wajib tidak dapat diubah.'],
+            ]);
+        }
+
+        if (StaticPage::where('slug', $slug)->where('id', '!=', $page->id)->exists()) {
+            throw ValidationException::withMessages([
+                'slug' => ['Slug URL sudah digunakan oleh halaman lain.'],
+            ]);
+        }
+
+        $validated['slug'] = $slug;
+    }
+
+    private function applyUpdateStatus(
+        StaticPage $page,
+        string $title,
+        string $slug,
+        string $content,
+        ?string $imagePath,
+        string $status
+    ): void {
+        if ($status === 'published') {
+            $page->update([
+                'title' => $title,
+                'slug' => $slug,
+                'content' => $content,
+                'image_path' => $imagePath,
+                'is_published' => true,
+            ]);
+            return;
+        }
+
+        // Keep unpublished pages hidden until an explicit publish action.
+        if (!$page->is_published) {
+            $page->update(['is_published' => false]);
+        }
     }
 
     private function sanitizeRichContent(string $content): string

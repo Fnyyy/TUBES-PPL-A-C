@@ -43,6 +43,12 @@ function plainText(content: string): string {
   return content.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function getSaveValidationError(slug: string, content: string): string | null {
+  if (!slug) return 'Slug URL harus mengandung huruf atau angka yang valid.';
+  if (plainText(content).length < 10) return 'Konten halaman minimal 10 karakter.';
+  return null;
+}
+
 export default function StaticPageManager() {
   const [mounted, setMounted] = useState(false);
   const [pages, setPages] = useState<StaticPage[]>([]);
@@ -155,12 +161,9 @@ export default function StaticPageManager() {
     setFormError(null);
 
     const normalizedSlug = editingItem?.is_mandatory ? editingItem.slug : slugify(slug);
-    if (!normalizedSlug) {
-      setFormError('Slug URL harus mengandung huruf atau angka yang valid.');
-      return;
-    }
-    if (plainText(content).length < 10) {
-      setFormError('Konten halaman minimal 10 karakter.');
+    const validationError = getSaveValidationError(normalizedSlug, content);
+    if (validationError) {
+      setFormError(validationError);
       return;
     }
 
@@ -294,6 +297,7 @@ export default function StaticPageManager() {
         </div>
 
         <button
+          id="static-page-create"
           type="button"
           onClick={openCreateModal}
           className="btn btn-primary"
@@ -681,7 +685,7 @@ export default function StaticPageManager() {
                   <button type="button" className="btn btn-secondary" disabled={submitting} onClick={() => void handleSave('draft')}>
                     {submitting ? 'Menyimpan...' : 'Simpan Draf'}
                   </button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <button id="static-page-submit" type="submit" className="btn btn-primary" disabled={submitting}>
                     {submitting ? 'Menyimpan...' : 'Publikasikan'}
                   </button>
                 </div>
@@ -754,6 +758,7 @@ export default function StaticPageManager() {
                 Batal
               </button>
               <button
+                id="static-page-delete-confirm"
                 type="button"
                 onClick={handleDeleteConfirm}
                 className="btn btn-danger"
