@@ -19,7 +19,26 @@ abstract class DuskTestCase extends BaseTestCase
     {
         if (! static::runningInSail()) {
             static::startChromeDriver(['--port=9515']);
+            static::waitForChromeDriver();
         }
+    }
+
+    /** Wait for the ChromeDriver HTTP service to accept connections. */
+    private static function waitForChromeDriver(): void
+    {
+        $context = stream_context_create(['http' => ['timeout' => 0.5]]);
+
+        for ($attempt = 0; $attempt < 40; $attempt++) {
+            $response = @file_get_contents('http://127.0.0.1:9515/status', false, $context);
+
+            if ($response !== false && str_contains($response, 'ready')) {
+                return;
+            }
+
+            usleep(250_000);
+        }
+
+        throw new \RuntimeException('ChromeDriver did not become available at http://127.0.0.1:9515.');
     }
 
     /**

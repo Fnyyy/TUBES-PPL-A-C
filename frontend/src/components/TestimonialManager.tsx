@@ -201,7 +201,7 @@ export default function TestimonialManager() {
           <button type="button" onClick={() => setTrashView((value) => !value)} className="btn btn-secondary" aria-pressed={trashView}>
             {trashView ? 'Kembali ke Testimoni' : 'Sampah'}
           </button>
-          {!trashView && <button type="button" onClick={openCreate} className="btn btn-primary"><PlusIcon size={16} aria-hidden="true" /> Tambah Testimoni</button>}
+          {!trashView && <button id="testimonial-create" type="button" onClick={openCreate} className="btn btn-primary"><PlusIcon size={16} aria-hidden="true" /> Tambah Testimoni</button>}
         </div>
       </div>
 

@@ -29,7 +29,7 @@ export default function TestimonialDeleteDialog({ testimonial, deleting, onCance
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem', flexWrap: 'wrap' }}>
           <button type="button" onClick={onCancel} className="btn btn-secondary" disabled={deleting}>Batal</button>
-          <button type="button" onClick={onConfirm} className="btn btn-danger" disabled={deleting}>
+          <button id="testimonial-delete-confirm" type="button" onClick={onConfirm} className="btn btn-danger" disabled={deleting}>
             {deleting ? 'Memindahkan…' : 'Pindahkan ke Sampah'}
           </button>
         </div>

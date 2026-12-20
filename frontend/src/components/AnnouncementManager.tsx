@@ -368,6 +368,7 @@ export default function AnnouncementManager() {
           </div>
 
           <button
+            id="announcement-create"
             type="button"
             onClick={openCreateModal}
             className="btn btn-primary"
@@ -597,6 +598,7 @@ export default function AnnouncementManager() {
               <div className="form-group">
                 <label className="form-label">Judul Pengumuman</label>
                 <input
+                  id="announcement-title"
                   type="text"
                   className="form-input"
                   placeholder="Contoh: Pekan Anti-Perundungan & Konseling Terbuka"
@@ -642,6 +644,7 @@ export default function AnnouncementManager() {
               <div className="form-group">
                 <label className="form-label">Isi Pengumuman</label>
                 <textarea
+                  id="announcement-content"
                   className="form-textarea"
                   rows={4}
                   placeholder="Tuliskan informasi kampanye, jadwal layanan, atau pengumuman khusus untuk siswa dan mitra..."
@@ -657,6 +660,7 @@ export default function AnnouncementManager() {
                 <div className="form-group">
                   <label className="form-label">Tanggal Mulai</label>
                   <input
+                    id="announcement-start-date"
                     type="date"
                     className="form-input"
                     value={startDate}
@@ -668,6 +672,7 @@ export default function AnnouncementManager() {
                 <div className="form-group">
                   <label className="form-label">Tanggal Berakhir</label>
                   <input
+                    id="announcement-end-date"
                     type="date"
                     className="form-input"
                     value={endDate}
@@ -708,7 +713,7 @@ export default function AnnouncementManager() {
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <button id="announcement-submit" type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Publikasikan Pengumuman'}
                 </button>
               </div>
@@ -919,6 +924,7 @@ export default function AnnouncementManager() {
                 Batal
               </button>
               <button
+                id="announcement-delete-confirm"
                 type="button"
                 onClick={handleDeleteConfirm}
                 className="btn btn-danger"
