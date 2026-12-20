@@ -17,6 +17,16 @@ export interface SeverityLevelPayload {
   is_active?: boolean;
 }
 
+function getAuthHeaders(includeJson = false): Record<string, string> {
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("youtheal_token") : null;
+  return {
+    Accept: "application/json",
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function handleResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -28,10 +38,21 @@ async function handleResponse<T>(res: Response, fallbackMessage: string): Promis
 }
 
 export async function getSeverityLevels(): Promise<SeverityLevelItem[]> {
-  const res = await fetch(`${API_BASE}/severity-levels`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
+  const headers = getAuthHeaders();
+  const hasToken = Boolean(headers.Authorization);
+  let res = await fetch(
+    `${API_BASE}${hasToken ? "/admin/severity-levels" : "/severity-levels"}`,
+    {
+      cache: "no-store",
+      headers,
+    }
+  );
+  if (hasToken && (res.status === 401 || res.status === 403)) {
+    res = await fetch(`${API_BASE}/severity-levels`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+  }
   const result = await handleResponse<
     SeverityLevelItem[] | { items?: SeverityLevelItem[] }
   >(res, "Gagal memuat tingkat keparahan");
@@ -42,12 +63,9 @@ export async function getSeverityLevels(): Promise<SeverityLevelItem[]> {
 export async function createSeverityLevel(
   payload: SeverityLevelPayload
 ): Promise<SeverityLevelItem> {
-  const res = await fetch(`${API_BASE}/severity-levels`, {
+  const res = await fetch(`${API_BASE}/admin/severity-levels`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(payload),
   });
   return handleResponse<SeverityLevelItem>(res, "Gagal menambahkan tingkat keparahan");
@@ -57,21 +75,18 @@ export async function updateSeverityLevel(
   id: number,
   payload: Partial<SeverityLevelPayload>
 ): Promise<SeverityLevelItem> {
-  const res = await fetch(`${API_BASE}/severity-levels/${id}`, {
+  const res = await fetch(`${API_BASE}/admin/severity-levels/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(payload),
   });
   return handleResponse<SeverityLevelItem>(res, "Gagal memperbarui tingkat keparahan");
 }
 
 export async function deleteSeverityLevel(id: number): Promise<void> {
-  const res = await fetch(`${API_BASE}/severity-levels/${id}`, {
+  const res = await fetch(`${API_BASE}/admin/severity-levels/${id}`, {
     method: "DELETE",
-    headers: { Accept: "application/json" },
+    headers: getAuthHeaders(),
   });
   await handleResponse<unknown>(res, "Gagal menghapus tingkat keparahan");
 }

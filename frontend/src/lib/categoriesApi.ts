@@ -15,6 +15,16 @@ export interface CategoryPayload {
   is_active?: boolean;
 }
 
+function getAuthHeaders(includeJson = false): Record<string, string> {
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("youtheal_token") : null;
+  return {
+    Accept: "application/json",
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 async function handleResponse<T>(res: Response, fallbackMessage: string): Promise<T> {
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -26,10 +36,21 @@ async function handleResponse<T>(res: Response, fallbackMessage: string): Promis
 }
 
 export async function getCategories(): Promise<CategoryItem[]> {
-  const res = await fetch(`${API_BASE}/categories`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
+  const headers = getAuthHeaders();
+  const hasToken = Boolean(headers.Authorization);
+  let res = await fetch(
+    `${API_BASE}${hasToken ? "/admin/categories" : "/categories"}`,
+    {
+      cache: "no-store",
+      headers,
+    }
+  );
+  if (hasToken && (res.status === 401 || res.status === 403)) {
+    res = await fetch(`${API_BASE}/categories`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+  }
   const result = await handleResponse<CategoryItem[] | { items?: CategoryItem[] }>(
     res,
     "Gagal memuat kategori"
@@ -39,12 +60,9 @@ export async function getCategories(): Promise<CategoryItem[]> {
 }
 
 export async function createCategory(payload: CategoryPayload): Promise<CategoryItem> {
-  const res = await fetch(`${API_BASE}/categories`, {
+  const res = await fetch(`${API_BASE}/admin/categories`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(payload),
   });
   return handleResponse<CategoryItem>(res, "Gagal menambahkan kategori");
@@ -54,12 +72,9 @@ export async function updateCategory(
   id: number,
   payload: Partial<CategoryPayload>
 ): Promise<CategoryItem> {
-  const res = await fetch(`${API_BASE}/categories/${id}`, {
+  const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
     method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(payload),
   });
   return handleResponse<CategoryItem>(res, "Gagal memperbarui kategori");
@@ -73,9 +88,9 @@ export async function toggleCategoryStatus(
 }
 
 export async function deleteCategory(id: number): Promise<void> {
-  const res = await fetch(`${API_BASE}/categories/${id}`, {
+  const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
     method: "DELETE",
-    headers: { Accept: "application/json" },
+    headers: getAuthHeaders(),
   });
   await handleResponse<unknown>(res, "Gagal menghapus kategori");
 }

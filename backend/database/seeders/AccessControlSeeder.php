@@ -104,7 +104,8 @@ class AccessControlSeeder extends Seeder
                 }
             }
 
-            // 4. Petugas YouthHeal menjadi Super Admin sementara
+            // 4. Petugas YouthHeal menjadi Super Admin sementara,
+            //    serta akun demo default lainnya dipetakan ke role yang sesuai.
             $superAdmin = DB::table('users')
                 ->where('email', 'bk@sekolah.ac.id')
                 ->first();
@@ -115,6 +116,41 @@ class AccessControlSeeder extends Seeder
                     ->update([
                         'role_id' => $roleIds['super_admin'],
                         'institution_id' => null,
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $defaultPublicCounselor = DB::table('users')
+                ->where('email', 'staff@sekolah.ac.id')
+                ->whereNull('role_id')
+                ->first();
+
+            if ($defaultPublicCounselor) {
+                DB::table('users')
+                    ->where('id', $defaultPublicCounselor->id)
+                    ->update([
+                        'role_id' => $roleIds['public_counselor'],
+                        'institution_id' => null,
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $defaultSchoolAdmin = DB::table('users')
+                ->where('email', 'bk@sekolah.sch.id')
+                ->whereNull('role_id')
+                ->first();
+
+            if ($defaultSchoolAdmin) {
+                $defaultInstitutionId = DB::table('institutions')
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->value('id');
+
+                DB::table('users')
+                    ->where('id', $defaultSchoolAdmin->id)
+                    ->update([
+                        'role_id' => $roleIds['school_admin'],
+                        'institution_id' => $defaultInstitutionId,
                         'updated_at' => now(),
                     ]);
             }

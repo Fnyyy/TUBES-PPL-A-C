@@ -31,6 +31,8 @@ const NAV_LINKS: NavLink[] = [
   { href: '/dashboard/faq', label: 'FAQ' },
   // PBI-11: Manajemen Tag Artikel dan FAQ
   { href: '/dashboard/tag-artikel-faq', label: 'Kelola Tag' },
+  // PBI-04/05/06: Master Data Kategori, Tingkat Keparahan & Kontak Darurat
+  { href: '/pbi-456', label: 'Master Data' },
   // PBI-07/08/09: Manajemen akun, role & hak akses, riwayat aktivitas
   { href: '/dashboard/accounts', label: 'Manajemen Akun' },
   { href: '/dashboard/institutions', label: 'Institusi Mitra' },
