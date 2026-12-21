@@ -81,7 +81,7 @@ export default function CategoryManager({ onCategoriesChange }: CategoryManagerP
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmedName = form.name.trim();
+    const trimmedName = (form.name ?? "").trim();
     if (!trimmedName) {
       setError("Nama kategori wajib diisi.");
       return;
