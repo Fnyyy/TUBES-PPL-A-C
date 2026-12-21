@@ -47,9 +47,12 @@ class PbiMasterDataTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->getJson('/api/categories')
-            ->assertStatus(200)
-            ->assertJsonPath('success', true);
+        $response = $this->getJson('/api/categories');
+
+        
+
+$response->assertStatus(200)
+    ->assertJsonPath('success', true);
 
         $this->getJson('/api/severity-levels')
             ->assertStatus(200)
