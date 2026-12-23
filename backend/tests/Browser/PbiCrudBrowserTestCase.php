@@ -7,9 +7,17 @@ use Tests\DuskTestCase;
 
 abstract class PbiCrudBrowserTestCase extends DuskTestCase
 {
-    protected function loginAsAdmin(Browser $browser): void
+    protected function clearBrowserState(Browser $browser): void
     {
         $browser->visit('http://localhost:3000/login')
+            ->script("localStorage.clear(); sessionStorage.clear();");
+    }
+
+    protected function loginAsAdmin(Browser $browser): void
+    {
+        $this->clearBrowserState($browser);
+        $browser->visit('http://localhost:3000/login')
+            ->refresh()
             ->waitFor('input[type="email"]', 10)
             ->type('input[type="email"]', 'bk@sekolah.ac.id')
             ->type('input[type="password"]', 'password')
