@@ -131,8 +131,29 @@ class CategoryController extends Controller
         ]);
     }
 
+    public function toggleStatus(Category $category): JsonResponse
+    {
+        $category->is_active = !$category->is_active;
+        $category->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => $category->is_active
+                ? 'Kategori berhasil diaktifkan'
+                : 'Kategori berhasil dinonaktifkan',
+            'data' => $category,
+        ]);
+    }
+
     public function destroy(Category $category): JsonResponse
     {
+        if ($category->reports()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kategori sedang digunakan pada laporan dan hanya dapat dinonaktifkan.',
+            ], 422);
+        }
+
         $category->delete();
 
         return response()->json([

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\EmergencyContact;
+use App\Models\Report;
 use App\Models\SeverityLevel;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,9 +91,45 @@ $response->assertStatus(200)
             ->assertJsonPath('success', true);
     }
 
+    public function test_used_category_cannot_be_deleted_but_can_be_deactivated_pbi_04(): void
+    {
+        $this->actingAsAdmin();
+
+        $category = Category::create([
+            'name' => 'Perundungan Relasional',
+            'slug' => 'perundungan-relasional',
+            'description' => 'Pengucilan sosial',
+            'is_active' => true,
+        ]);
+
+        $report = Report::create([
+            'category_id' => $category->id,
+            'source' => 'public',
+            'description' => 'Kronologi laporan siswa yang sudah tercatat pada kategori ini.',
+        ]);
+
+        $this->deleteJson("/api/admin/categories/{$category->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertDatabaseHas('reports', ['id' => $report->id]);
+
+        $this->patchJson("/api/admin/categories/{$category->id}/toggle-status")
+            ->assertStatus(200)
+            ->assertJsonPath('data.is_active', false);
+    }
+
     public function test_admin_can_create_update_and_delete_severity_level_pbi_05(): void
     {
         $this->actingAsAdmin();
+
+        $baseline = SeverityLevel::create([
+            'name' => 'Ringan',
+            'level_order' => 1,
+            'badge_color' => '#22c55e',
+            'description' => 'Level dasar aktif',
+            'is_active' => true,
+        ]);
 
         $createRes = $this->postJson('/api/admin/severity-levels', [
             'name' => 'Kritis',
@@ -117,6 +154,15 @@ $response->assertStatus(200)
         $this->deleteJson("/api/admin/severity-levels/{$id}")
             ->assertStatus(200)
             ->assertJsonPath('success', true);
+
+        // PBI-05: minimal satu level aktif harus tetap tersedia.
+        $this->deleteJson("/api/admin/severity-levels/{$baseline->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->patchJson("/api/admin/severity-levels/{$baseline->id}/toggle-status")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
     }
 
     public function test_admin_can_create_update_and_delete_emergency_contact_pbi_06(): void

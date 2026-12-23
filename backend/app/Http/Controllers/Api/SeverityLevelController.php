@@ -174,7 +174,11 @@ class SeverityLevelController extends Controller
         }
 
         if (array_key_exists('is_active', $validated)) {
-            $severityLevel->is_active = (bool) $validated['is_active'];
+            $nextActive = (bool) $validated['is_active'];
+            if ($severityLevel->is_active && !$nextActive && $this->wouldLeaveZeroActiveLevels($severityLevel)) {
+                return $this->minimumActiveLevelResponse();
+            }
+            $severityLevel->is_active = $nextActive;
         }
 
         $severityLevel->save();
@@ -188,6 +192,10 @@ class SeverityLevelController extends Controller
 
     public function toggleStatus(SeverityLevel $severityLevel): JsonResponse
     {
+        if ($severityLevel->is_active && $this->wouldLeaveZeroActiveLevels($severityLevel)) {
+            return $this->minimumActiveLevelResponse();
+        }
+
         $severityLevel->is_active = !$severityLevel->is_active;
         $severityLevel->save();
 
@@ -227,11 +235,30 @@ class SeverityLevelController extends Controller
 
     public function destroy(SeverityLevel $severityLevel): JsonResponse
     {
+        if ($severityLevel->is_active && $this->wouldLeaveZeroActiveLevels($severityLevel)) {
+            return $this->minimumActiveLevelResponse();
+        }
+
         $severityLevel->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Tingkat keparahan berhasil dihapus',
         ]);
+    }
+
+    private function wouldLeaveZeroActiveLevels(SeverityLevel $target): bool
+    {
+        return !SeverityLevel::where('is_active', true)
+            ->where('id', '!=', $target->id)
+            ->exists();
+    }
+
+    private function minimumActiveLevelResponse(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'Minimal satu tingkat keparahan aktif harus tetap tersedia.',
+        ], 422);
     }
 }

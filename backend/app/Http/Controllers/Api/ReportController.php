@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Institution;
 use App\Models\Report;
+use App\Services\EvidenceStorageService;
 use App\Services\ReportDashboardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, EvidenceStorageService $evidenceStorage): JsonResponse
     {
         $validated = $this->validateStorePayload($request);
         $source = (string) data_get($validated, 'source', 'public');
@@ -30,7 +31,7 @@ class ReportController extends Controller
         $payload['institution_id'] = $institutionId;
 
         if ($request->hasFile('photo')) {
-            $payload['photo_path'] = $request->file('photo')->store('reports/evidence', 'local');
+            $payload['photo_path'] = $evidenceStorage->storeSanitized($request->file('photo'));
         }
 
         $report = Report::create($payload);

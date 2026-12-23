@@ -72,8 +72,13 @@ frontend/yarn-error.log*
 frontend/pnpm-debug.log*
 
 # ==========================================
-# System & Editor
+# Python & Local SQLite Artifacts
 # ==========================================
+__pycache__/
+*.py[cod]
+backend/database/*.sqlite
+backend/youtheal_db
+
 .DS_Store
 Thumbs.db
 .vscode/

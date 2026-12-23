@@ -107,4 +107,32 @@ class ReportEvidenceTest extends TestCase
 
         $this->getJson("/api/reports/{$report->id}/evidence")->assertNotFound();
     }
+
+    public function test_jpeg_metadata_and_original_filename_are_sanitized_on_upload(): void
+    {
+        $image = imagecreatetruecolor(16, 16);
+        ob_start();
+        imagejpeg($image, null, 90);
+        $cleanJpeg = (string) ob_get_clean();
+        imagedestroy($image);
+
+        // Sisipkan segmen JPEG COM (0xFF 0xFE) berisi metadata lokasi/identitas sensitif.
+        $secretMeta = 'EXIF_GPS_SECRET_BANDUNG_KORBAN_01';
+        $comSegment = "\xFF\xFE" . pack('n', strlen($secretMeta) + 2) . $secretMeta;
+        $jpegWithMeta = substr($cleanJpeg, 0, 2) . $comSegment . substr($cleanJpeg, 2);
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'yh_exif_');
+        file_put_contents($tempPath, $jpegWithMeta);
+        $uploaded = new UploadedFile($tempPath, 'IMG_iPhone_Lokasi_Korban.jpg', 'image/jpeg', null, true);
+
+        $this->submitWith($uploaded)->assertCreated();
+        @unlink($tempPath);
+
+        $storedPath = Report::first()->photo_path;
+        $this->assertStringNotContainsString('IMG_iPhone_Lokasi_Korban', $storedPath);
+
+        $storedBytes = Storage::disk('local')->get($storedPath);
+        $this->assertStringNotContainsString($secretMeta, $storedBytes);
+        $this->assertSame("\xFF\xD8", substr($storedBytes, 0, 2));
+    }
 }

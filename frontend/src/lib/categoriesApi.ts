@@ -9,7 +9,7 @@ export interface CategoryItem {
 }
 
 export interface CategoryPayload {
-  name?: string;
+  name: string;
   slug?: string;
   description?: string;
   is_active?: boolean;
@@ -90,7 +90,7 @@ export async function createCategory(
 
 export async function updateCategory(
   id: number,
-  payload: CategoryPayload,
+  payload: Partial<CategoryPayload>,
 ): Promise<CategoryItem> {
   const res = await fetch(`${API_BASE}/${id}`, {
     method: "PUT",
